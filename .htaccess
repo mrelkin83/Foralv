@@ -1,0 +1,43 @@
+# Desactivar listado de directorios y multiviews
+Options -Indexes
+Options -MultiViews
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Ajuste para foralv.click (Raíz del dominio)
+    RewriteBase /
+
+    # Bloquear acceso HTTP directo a directorios que solo deben cargarse
+    # internamente vía index.php (código fuente, datos, documentos generados,
+    # backups y librerías de terceros nunca deben servirse como archivos estáticos)
+    RewriteCond %{REQUEST_URI} ^/(core|config|modules|database|docus|storage|vendor)(/|$) [NC]
+    RewriteRule ^ - [F,L]
+
+    # Si el archivo o directorio solicitado existe físicamente, servirlo directamente
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+
+    # Enviar todas las demás peticiones al index.php
+    RewriteRule ^(.*)$ index.php [QSA,L]
+</IfModule>
+
+# Protección de archivos sensibles (dotfiles y dot-directorios como .git)
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+<IfModule mod_rewrite.c>
+    RewriteRule "(^|/)\." - [F]
+</IfModule>
+<IfModule !mod_rewrite.c>
+    RedirectMatch 403 (^|/)\.
+</IfModule>
+
+# Bloquear descarga directa de tipos de archivo sensibles (dumps SQL, backups,
+# documentación con notas de instalación, plantillas de Word, etc.)
+<FilesMatch "\.(sql|zip|rar|7z|md|docx?|log|ini|lock|bak|env|sh|yml|yaml)$">
+    Require all denied
+</FilesMatch>
+
+# Configuración de charset UTF-8
+AddDefaultCharset UTF-8

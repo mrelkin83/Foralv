@@ -1,0 +1,31 @@
+# Backups / archivos pesados (no son código fuente)
+*.zip
+
+# Datos generados en runtime (documentos reales de clientes, logs, temporales)
+storage/documentos/*
+storage/logs/*
+storage/reportes/*
+storage/temp/*
+!storage/documentos/.gitkeep
+!storage/logs/.gitkeep
+!storage/reportes/.gitkeep
+!storage/temp/.gitkeep
+
+# Dependencias (se restauran con composer install)
+vendor/
+
+# Entorno
+.env
+.env.*
+
+# Configuración con credenciales/datos reales del negocio (usar los .example)
+config/database.php
+config/app.php
+
+# Dump real de la base de datos (nunca debe estar en el repo)
+*.sql
+!database/*.sql
+
+foralv_produccion_2026-08-26/
+foralv_pendiente_2026-08-26/
+foralv_stage_*/

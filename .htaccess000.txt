@@ -1,0 +1,33 @@
+Options -Indexes
+Options -MultiViews
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Si el proyecto NO está en la raíz del servidor, ajusta RewriteBase
+    # Ejemplo: si accedes via http://localhost/foralv/, usa: RewriteBase /foralv/
+    # Para raíz del servidor: RewriteBase /
+    RewriteBase /
+
+    # Redirigir a HTTPS (opcional, descomentar en producción)
+    # RewriteCond %{HTTPS} off
+    # RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    # Si el archivo o directorio existe, servir directamente
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+
+    # Caso contrario, redirigir todo a index.php
+    RewriteRule ^(.*)$ index.php [QSA,L]
+</IfModule>
+
+# Protección de archivos sensibles
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# Desactivar listado de directorios
+Options -Indexes
+
+# Configuración de charset UTF-8
+AddDefaultCharset UTF-8
