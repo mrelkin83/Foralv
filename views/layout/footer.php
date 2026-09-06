@@ -5,6 +5,115 @@
 
     </div><!-- Fin del flex container -->
 
+    <!-- ════════════════════════════════════════════════════════ -->
+    <!-- COMPONENTES MOBILE-FIRST (hijos directos de <body>:      -->
+    <!-- position:fixed se rompe dentro de ancestros con          -->
+    <!-- transform/filter/overflow del layout)                    -->
+    <!-- ════════════════════════════════════════════════════════ -->
+
+    <!-- Tab bar inferior (solo móvil) -->
+    <nav id="fv-tabbar" aria-label="Navegación principal">
+        <?php
+        $fvTabs = [
+            ['/dashboard', 'fa-home',          'Inicio'],
+            ['/caja',      'fa-cash-register', 'Caja'],
+            ['/contratos', 'fa-file-contract', 'Contratos'],
+            ['/clientes',  'fa-users',         'Clientes'],
+            ['/equipos',   'fa-tools',         'Equipos'],
+        ];
+        $fvUri = strtok($_SERVER['REQUEST_URI'], '?');
+        foreach ($fvTabs as [$fvRuta, $fvIcono, $fvLabel]):
+            $fvOn = ($fvRuta === '/dashboard')
+                ? ($fvUri === '/dashboard' || $fvUri === '/')
+                : (strpos($fvUri, $fvRuta) === 0);
+        ?>
+        <a href="<?= APP_URL . $fvRuta ?>" class="fv-tab <?= $fvOn ? 'fv-tab--on' : '' ?>">
+            <i class="fas <?= $fvIcono ?>"></i>
+            <span><?= $fvLabel ?></span>
+        </a>
+        <?php endforeach; ?>
+    </nav>
+
+    <!-- FAB contextual: acción primaria de creación de la página actual (solo móvil) -->
+    <?php
+    $fvFabMap = [
+        '/contratos'     => ['/contratos/crear',     'Nuevo contrato'],
+        '/clientes'      => ['/clientes/crear',      'Nuevo cliente'],
+        '/equipos'       => ['/equipos/crear',       'Nuevo equipo'],
+        '/cuentas-cobro' => ['/cuentas-cobro/crear', 'Nueva cuenta de cobro'],
+        '/usuarios'      => ['/usuarios/crear',      'Nuevo usuario'],
+    ];
+    $fvFab = $fvFabMap[rtrim($fvUri, '/')] ?? null;
+    ?>
+    <?php if ($fvFab): ?>
+    <a id="fv-fab" href="<?= APP_URL . $fvFab[0] ?>" aria-label="<?= $fvFab[1] ?>" title="<?= $fvFab[1] ?>">
+        <i class="fas fa-plus"></i>
+    </a>
+    <?php endif; ?>
+
+    <!-- Bottom sheet genérico de acciones (móvil y escritorio) -->
+    <div id="fv-sheet-backdrop" onclick="fvCloseSheet()"></div>
+    <div id="fv-sheet" role="dialog" aria-modal="true">
+        <div class="fv-handle"></div>
+        <div class="fv-sheet-head">
+            <div class="fv-sheet-title" id="fv-sheet-title"></div>
+            <div class="fv-sheet-sub" id="fv-sheet-sub"></div>
+        </div>
+        <div id="fv-sheet-actions"></div>
+    </div>
+
+    <script>
+        // Constantes globales para los openers de sheets en las vistas.
+        // FORALV_ROLE es solo para UI: la autorización real la valida el backend.
+        const FORALV_URL = '<?= APP_URL ?>';
+        const FORALV_ROLE = '<?= Auth::role() ?>';
+
+        (function () {
+            function el(id) { return document.getElementById(id); }
+            window.fvShowSheet = function () {
+                el('fv-sheet').style.display = 'block';
+                el('fv-sheet-backdrop').style.display = 'block';
+                document.body.style.overflow = 'hidden';
+            };
+            window.fvCloseSheet = function () {
+                el('fv-sheet').style.display = 'none';
+                el('fv-sheet-backdrop').style.display = 'none';
+                document.body.style.overflow = '';
+            };
+
+            // API genérica: título, subtítulo y acciones [{label, icon, href|onClick, danger}]
+            window.fvOpenSheet = function (title, sub, items) {
+                el('fv-sheet-title').textContent = title || '';
+                el('fv-sheet-sub').textContent = sub || '';
+                var body = el('fv-sheet-actions');
+                body.innerHTML = '';
+                (items || []).forEach(function (it) {
+                    var b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'fv-item' + (it.danger ? ' fv-item--danger' : '');
+                    if (it.icon) {
+                        var ic = document.createElement('i');
+                        ic.className = 'fas ' + it.icon;
+                        b.appendChild(ic);
+                    }
+                    var sp = document.createElement('span');
+                    sp.textContent = it.label; // texto siempre por textContent, nunca innerHTML
+                    b.appendChild(sp);
+                    b.addEventListener('click', function () {
+                        fvCloseSheet(); // cerrar ANTES de ejecutar la acción
+                        if (it.href) { window.location.href = it.href; } else if (it.onClick) { it.onClick(); }
+                    });
+                    body.appendChild(b);
+                });
+                fvShowSheet();
+            };
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') fvCloseSheet();
+            });
+        })();
+    </script>
+
     <!-- SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
@@ -105,7 +214,7 @@
          */
         function confirmarEliminar(url, mensaje = '¿Está seguro de eliminar este registro?') {
             Swal.fire({
-                title: mensaje,
+                titleText: mensaje,
                 text: "Esta acción es irreversible y requiere su SEGUNDA CLAVE de seguridad.",
                 icon: 'warning',
                 input: 'password',
@@ -230,26 +339,6 @@
             return convertir(Math.floor(num)) + ' PESOS M/CTE';
         }
     </script>
-
-    <!-- CSS para animaciones -->
-    <style>
-        @keyframes slide-in {
-            from {
-                transform: translateX(100%);
-                opacity: 0;
-            }
-            to {
-                transform: translateX(0);
-                opacity: 1;
-            }
-        }
-        .animate-slide-in {
-            animation: slide-in 0.3s ease-out;
-        }
-    </style>
-
-</body>
-</html>
 
     <!-- CSS para animaciones -->
     <style>

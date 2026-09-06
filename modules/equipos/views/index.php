@@ -6,7 +6,7 @@
         <p class="text-gray-600 mt-1">Gestión del catálogo de equipos disponibles para alquiler</p>
     </div>
     <a href="<?= APP_URL ?>/equipos/crear"
-       class="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white font-bold py-2 px-6 rounded-lg shadow-lg transition">
+       class="hidden md:inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white font-bold py-2 px-6 rounded-lg shadow-lg transition">
         <i class="fas fa-plus-circle"></i>
         Nuevo Equipo
     </a>
@@ -74,7 +74,50 @@
             </a>
         </div>
     <?php else: ?>
-        <div class="overflow-x-auto">
+
+        <!-- Tarjetas de equipos (solo móvil) -->
+        <div class="md:hidden divide-y divide-gray-100">
+            <?php foreach ($equipos as $equipo): ?>
+                <?php
+                $eqEstadoClass = match($equipo['estado']) {
+                    'disponible' => 'bg-green-100 text-green-800',
+                    'arrendado' => 'bg-blue-100 text-blue-800',
+                    'mantenimiento' => 'bg-yellow-100 text-yellow-800',
+                    'dado_baja' => 'bg-red-100 text-red-800',
+                    default => 'bg-gray-100 text-gray-800'
+                };
+                ?>
+                <div class="p-4">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="font-bold text-gray-900 truncate"><?= htmlspecialchars($equipo['nombre']) ?></p>
+                            <p class="text-xs text-gray-500">
+                                Serial: <?= htmlspecialchars($equipo['serial'] ?? '-') ?>
+                                &middot; Stock: <strong class="text-primary-600"><?= (int)($equipo['stock_total'] ?? 1) ?></strong> <?= htmlspecialchars($equipo['unidad_medida'] ?? 'c/u') ?>
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-1 flex-shrink-0">
+                            <span class="inline-block px-2.5 py-1 text-xs font-semibold rounded-full <?= $eqEstadoClass ?>">
+                                <?= ucfirst($equipo['estado']) ?>
+                            </span>
+                            <?php if (Auth::role() === 'admin'): ?>
+                            <button type="button" class="fv-kebab" aria-label="Acciones" title="Acciones"
+                                    data-id="<?= (int)$equipo['id'] ?>"
+                                    data-nombre="<?= htmlspecialchars($equipo['nombre'], ENT_QUOTES) ?>"
+                                    data-serial="<?= htmlspecialchars($equipo['serial'] ?? '', ENT_QUOTES) ?>"
+                                    onclick="abrirSheetEquipo(this)">&#8942;</button>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                    <div class="flex gap-4 mt-2 text-sm text-gray-700" style="word-break:break-word;">
+                        <span>Día: <strong>$ <?= number_format($equipo['valor_diario'], 0, ',', '.') ?></strong></span>
+                        <span>Mes: <strong>$ <?= number_format($equipo['valor_mensual'], 0, ',', '.') ?></strong></span>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+
+        <div class="hidden md:block overflow-x-auto">
             <table class="w-full">
                 <thead class="bg-gray-50 border-b border-gray-200">
                     <tr>
@@ -124,21 +167,13 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 text-center">
-                            <div class="flex items-center justify-center gap-2">
-                                <?php if (Auth::role() === 'admin'): ?>
-                                <a href="<?= APP_URL ?>/equipos/<?= $equipo['id'] ?>/editar"
-                                   class="text-blue-600 hover:text-blue-800 font-semibold"
-                                   title="Editar">
-                                    <i class="fas fa-edit"></i>
-                                </a>
-                                <button type="button" 
-                                        onclick="confirmarEliminar('<?= APP_URL ?>/equipos/<?= $equipo['id'] ?>/delete', '¿Eliminar equipo <?= htmlspecialchars(addslashes($equipo['nombre']), ENT_QUOTES, 'UTF-8') ?>?')"
-                                        class="text-red-600 hover:text-red-800 font-semibold"
-                                        title="Eliminar">
-                                    <i class="fas fa-trash"></i>
-                                </button>
-                                <?php endif; ?>
-                            </div>
+                            <?php if (Auth::role() === 'admin'): ?>
+                            <button type="button" class="fv-kebab" aria-label="Acciones" title="Acciones"
+                                    data-id="<?= (int)$equipo['id'] ?>"
+                                    data-nombre="<?= htmlspecialchars($equipo['nombre'], ENT_QUOTES) ?>"
+                                    data-serial="<?= htmlspecialchars($equipo['serial'] ?? '', ENT_QUOTES) ?>"
+                                    onclick="abrirSheetEquipo(this)">&#8942;</button>
+                            <?php endif; ?>
                         </td>
                     </tr>
                     <?php endforeach; ?>
@@ -156,3 +191,18 @@
     <?php endif; ?>
 
 </div>
+
+<script>
+// Sheet de acciones por equipo (patrón ⋮, solo admin)
+function abrirSheetEquipo(btn) {
+    var d = btn.dataset;
+    var base = FORALV_URL + '/equipos/' + d.id;
+    fvOpenSheet(d.nombre, d.serial ? 'Serial: ' + d.serial : 'Equipo', [
+        { label: 'Editar', icon: 'fa-edit', href: base + '/editar' },
+        {
+            label: 'Eliminar', icon: 'fa-trash', danger: true,
+            onClick: function () { confirmarEliminar(base + '/delete', '¿Eliminar equipo ' + d.nombre + '?'); }
+        }
+    ]);
+}
+</script>

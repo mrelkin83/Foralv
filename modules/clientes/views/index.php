@@ -6,7 +6,7 @@
         <p class="text-gray-600 mt-1">Gestión de clientes y codeudores solidarios</p>
     </div>
     <a href="<?= APP_URL ?>/clientes/crear"
-       class="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white font-bold py-2 px-6 rounded-lg shadow-lg transition">
+       class="hidden md:inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white font-bold py-2 px-6 rounded-lg shadow-lg transition">
         <i class="fas fa-user-plus"></i>
         Nuevo Cliente
     </a>
@@ -52,13 +52,18 @@
                 <!-- Header -->
                 <div class="bg-gradient-to-r from-primary-500 to-primary-600 p-4">
                     <div class="flex items-center gap-3">
-                        <div class="w-12 h-12 bg-white rounded-full flex items-center justify-center">
+                        <div class="w-12 h-12 bg-white rounded-full flex items-center justify-center flex-shrink-0">
                             <i class="fas fa-user text-2xl text-primary-500"></i>
                         </div>
                         <div class="flex-1 min-w-0">
                             <h3 class="font-bold text-white truncate"><?= htmlspecialchars($cliente['nombre']) ?></h3>
-                            <p class="text-xs text-primary-100"><?= $cliente['tipo_doc'] ?>: <?= htmlspecialchars($cliente['numero_doc']) ?></p>
+                            <p class="text-xs text-primary-100"><?= htmlspecialchars($cliente['tipo_doc']) ?>: <?= htmlspecialchars($cliente['numero_doc']) ?></p>
                         </div>
+                        <button type="button" class="fv-kebab fv-kebab--light flex-shrink-0" aria-label="Acciones" title="Acciones"
+                                data-id="<?= (int)$cliente['id'] ?>"
+                                data-nombre="<?= htmlspecialchars($cliente['nombre'], ENT_QUOTES) ?>"
+                                data-contratos="<?= (int)$cliente['total_contratos'] ?>"
+                                onclick="abrirSheetCliente(this)">&#8942;</button>
                     </div>
                 </div>
 
@@ -88,24 +93,6 @@
                     <?php endif; ?>
                 </div>
 
-                <!-- Footer con acciones -->
-                <div class="bg-gray-50 px-4 py-3 border-t border-gray-200 flex flex-wrap gap-2">
-                    <a href="<?= APP_URL ?>/clientes/<?= $cliente['id'] ?>"
-                       class="flex-1 text-center bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold py-2 rounded-lg transition">
-                        <i class="fas fa-eye mr-1"></i>Ver
-                    </a>
-                    <?php if (Auth::role() === 'admin'): ?>
-                    <a href="<?= APP_URL ?>/clientes/<?= $cliente['id'] ?>/editar"
-                       class="flex-1 text-center bg-gray-600 hover:bg-gray-700 text-white text-sm font-semibold py-2 rounded-lg transition">
-                        <i class="fas fa-edit mr-1"></i>Editar
-                    </a>
-                    <button type="button" 
-                            onclick="eliminarCliente(<?= $cliente['id'] ?>, '<?= htmlspecialchars(addslashes($cliente['nombre']), ENT_QUOTES, 'UTF-8') ?>', <?= $cliente['total_contratos'] ?>)"
-                            class="w-full mt-1 bg-red-500 hover:bg-red-600 text-white text-sm font-semibold py-2 rounded-lg transition">
-                        <i class="fas fa-trash-alt mr-1"></i>Eliminar
-                    </button>
-                    <?php endif; ?>
-                </div>
             </div>
         <?php endforeach; ?>
     </div>
@@ -119,9 +106,24 @@
 <?php endif; ?>
 
 <script>
+// Sheet de acciones por cliente (patrón ⋮)
+function abrirSheetCliente(btn) {
+    var d = btn.dataset;
+    var base = FORALV_URL + '/clientes/' + d.id;
+    var items = [{ label: 'Ver detalles', icon: 'fa-eye', href: base }];
+    if (FORALV_ROLE === 'admin') {
+        items.push({ label: 'Editar', icon: 'fa-edit', href: base + '/editar' });
+        items.push({
+            label: 'Eliminar', icon: 'fa-trash-alt', danger: true,
+            onClick: function () { eliminarCliente(d.id, d.nombre, parseInt(d.contratos, 10) || 0); }
+        });
+    }
+    fvOpenSheet(d.nombre, 'Cliente', items);
+}
+
 function eliminarCliente(clienteId, nombre, totalContratos) {
     Swal.fire({
-        title: '¿Eliminar cliente ' + nombre + '?',
+        titleText: '¿Eliminar cliente ' + nombre + '?',
         text: "Esta acción requiere su SEGUNDA CLAVE de seguridad.",
         icon: 'warning',
         input: 'password',

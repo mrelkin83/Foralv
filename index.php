@@ -128,6 +128,7 @@ try {
     $router->add('GET', '/cuentas-cobro/{id}', 'CuentaCobroController@show');
     $router->add('GET', '/cuentas-cobro/{id}/editar', 'CuentaCobroController@edit');
     $router->add('POST', '/cuentas-cobro/{id}/update', 'CuentaCobroController@update');
+    $router->add('POST', '/cuentas-cobro/{id}/delete', 'CuentaCobroController@delete');
     $router->add('GET', '/cuentas-cobro/{id}/generar', 'CuentaCobroController@generar');
 
     // ── Documentos ──

@@ -6,7 +6,7 @@
         <p class="text-gray-600 mt-1">Administración de usuarios del sistema</p>
     </div>
     <a href="<?= APP_URL ?>/usuarios/crear"
-       class="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white font-bold py-2 px-6 rounded-lg shadow-lg transition">
+       class="hidden md:inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white font-bold py-2 px-6 rounded-lg shadow-lg transition">
         <i class="fas fa-user-plus"></i>
         Nuevo Usuario
     </a>
@@ -25,7 +25,52 @@
         </a>
     </div>
 <?php else: ?>
-    <div class="bg-white rounded-xl shadow-md overflow-hidden">
+
+    <!-- Tarjetas de usuarios (solo móvil) -->
+    <div class="md:hidden bg-white rounded-xl shadow-md overflow-hidden divide-y divide-gray-100 mb-6">
+        <?php foreach ($usuarios as $usuario): ?>
+            <div class="p-4">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="h-10 w-10 rounded-full bg-primary-100 flex items-center justify-center flex-shrink-0">
+                            <i class="fas fa-user text-primary-600"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="font-semibold text-gray-900 truncate"><?= htmlspecialchars($usuario['nombre']) ?></p>
+                            <p class="text-xs text-gray-500 truncate"><?= htmlspecialchars($usuario['email']) ?></p>
+                        </div>
+                    </div>
+                    <button type="button" class="fv-kebab flex-shrink-0" aria-label="Acciones" title="Acciones"
+                            data-id="<?= (int)$usuario['id'] ?>"
+                            data-nombre="<?= htmlspecialchars($usuario['nombre'], ENT_QUOTES) ?>"
+                            data-email="<?= htmlspecialchars($usuario['email'], ENT_QUOTES) ?>"
+                            onclick="abrirSheetUsuario(this)">&#8942;</button>
+                </div>
+                <div class="flex flex-wrap gap-2 mt-3">
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold <?= $usuario['rol'] === 'admin' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800' ?>">
+                        <i class="fas fa-<?= $usuario['rol'] === 'admin' ? 'crown' : 'user' ?> mr-1"></i>
+                        <?= ucfirst($usuario['rol']) ?>
+                    </span>
+                    <?php if ($usuario['activo']): ?>
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">
+                            <i class="fas fa-check-circle mr-1"></i>Activo
+                        </span>
+                    <?php else: ?>
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800">
+                            <i class="fas fa-ban mr-1"></i>Inactivo
+                        </span>
+                    <?php endif; ?>
+                    <?php if ($usuario['segunda_clave']): ?>
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-700" title="Segunda clave configurada">
+                            <i class="fas fa-key"></i>
+                        </span>
+                    <?php endif; ?>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    </div>
+
+    <div class="hidden md:block bg-white rounded-xl shadow-md overflow-hidden">
         <table class="min-w-full divide-y divide-gray-200">
             <thead class="bg-gradient-to-r from-primary-500 to-primary-600">
                 <tr>
@@ -105,24 +150,29 @@
                             <?php endif; ?>
                         </td>
                         <td class="px-6 py-4 text-center">
-                            <div class="flex gap-2 justify-center">
-                                <a href="<?= APP_URL ?>/usuarios/<?= $usuario['id'] ?>/editar"
-                                   class="inline-flex items-center px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white text-xs font-semibold rounded transition"
-                                   title="Editar usuario">
-                                    <i class="fas fa-edit"></i>
-                                </a>
-                                <a href="<?= APP_URL ?>/usuarios/<?= $usuario['id'] ?>/cambiar-password"
-                                   class="inline-flex items-center px-3 py-1 bg-yellow-500 hover:bg-yellow-600 text-white text-xs font-semibold rounded transition"
-                                   title="Cambiar contraseña">
-                                    <i class="fas fa-key"></i>
-                                </a>
-                            </div>
+                            <button type="button" class="fv-kebab" aria-label="Acciones" title="Acciones"
+                                    data-id="<?= (int)$usuario['id'] ?>"
+                                    data-nombre="<?= htmlspecialchars($usuario['nombre'], ENT_QUOTES) ?>"
+                                    data-email="<?= htmlspecialchars($usuario['email'], ENT_QUOTES) ?>"
+                                    onclick="abrirSheetUsuario(this)">&#8942;</button>
                         </td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>
         </table>
     </div>
+
+    <script>
+    // Sheet de acciones por usuario (patrón ⋮)
+    function abrirSheetUsuario(btn) {
+        var d = btn.dataset;
+        var base = FORALV_URL + '/usuarios/' + d.id;
+        fvOpenSheet(d.nombre, d.email, [
+            { label: 'Editar usuario', icon: 'fa-edit', href: base + '/editar' },
+            { label: 'Cambiar contraseña', icon: 'fa-key', href: base + '/cambiar-password' }
+        ]);
+    }
+    </script>
 
     <div class="mt-6 bg-white rounded-xl shadow-md px-6 py-4">
         <div class="flex items-center justify-between">

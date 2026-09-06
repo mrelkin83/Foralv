@@ -6,7 +6,7 @@
         <p class="text-gray-600 mt-1">Gestión y generación de cuentas de cobro con PDF fusionado</p>
     </div>
     <a href="<?= APP_URL ?>/cuentas-cobro/crear"
-       class="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white font-bold py-2 px-6 rounded-lg shadow-lg transition">
+       class="hidden md:inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white font-bold py-2 px-6 rounded-lg shadow-lg transition">
         <i class="fas fa-plus-circle"></i>
         Nueva Cuenta de Cobro
     </a>
@@ -26,7 +26,48 @@
             </a>
         </div>
     <?php else: ?>
-        <div class="overflow-x-auto">
+
+        <!-- Tarjetas de cuentas de cobro (solo móvil) -->
+        <div class="md:hidden divide-y divide-gray-100">
+            <?php foreach ($cuentas as $cuenta): ?>
+                <?php
+                $ccEstadoClass = match($cuenta['estado']) {
+                    'emitida' => 'bg-yellow-100 text-yellow-800',
+                    'pagada' => 'bg-green-100 text-green-800',
+                    'borrador' => 'bg-gray-100 text-gray-800',
+                    'anulada' => 'bg-red-100 text-red-800',
+                    default => 'bg-blue-100 text-blue-800'
+                };
+                ?>
+                <div class="p-4">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="font-bold text-gray-900 truncate"><?= htmlspecialchars($cuenta['numero']) ?></p>
+                            <p class="text-sm text-gray-500 truncate"><?= htmlspecialchars($cuenta['cliente_nombre']) ?></p>
+                            <p class="text-xs text-gray-400 mt-0.5">
+                                Contrato: <?= htmlspecialchars($cuenta['contrato_numero'] ?: 'S/N') ?>
+                                &middot; <?= date('d/m/Y', strtotime($cuenta['fecha_emision'])) ?>
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-1 flex-shrink-0">
+                            <span class="inline-block px-2.5 py-1 text-xs font-semibold rounded-full <?= $ccEstadoClass ?>">
+                                <?= ucfirst($cuenta['estado']) ?>
+                            </span>
+                            <button type="button" class="fv-kebab" aria-label="Acciones" title="Acciones"
+                                    data-id="<?= (int)$cuenta['id'] ?>"
+                                    data-numero="<?= htmlspecialchars($cuenta['numero'], ENT_QUOTES) ?>"
+                                    data-cliente="<?= htmlspecialchars($cuenta['cliente_nombre'], ENT_QUOTES) ?>"
+                                    onclick="abrirSheetCuenta(this)">&#8942;</button>
+                        </div>
+                    </div>
+                    <div class="text-right font-bold text-gray-900 mt-2" style="word-break:break-word;">
+                        $ <?= number_format($cuenta['total'], 0, ',', '.') ?>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+
+        <div class="hidden md:block overflow-x-auto">
             <table class="w-full">
                 <thead class="bg-gray-50 border-b border-gray-200">
                     <tr>
@@ -68,27 +109,11 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 text-center">
-                            <div class="flex items-center justify-center gap-2">
-                                <a href="<?= APP_URL ?>/cuentas-cobro/<?= $cuenta['id'] ?>"
-                                   class="text-blue-600 hover:text-blue-800 font-semibold"
-                                   title="Ver detalle">
-                                    <i class="fas fa-eye"></i>
-                                </a>
-                                <a href="<?= APP_URL ?>/cuentas-cobro/<?= $cuenta['id'] ?>/generar"
-                                   target="_blank"
-                                   class="text-green-600 hover:text-green-800 font-semibold"
-                                   title="Generar PDF">
-                                    <i class="fas fa-file-pdf"></i>
-                                </a>
-                                <?php if (Auth::role() === 'admin'): ?>
-                                <button type="button" 
-                                        onclick="confirmarEliminar('<?= APP_URL ?>/cuentas-cobro/<?= $cuenta['id'] ?>/delete', '¿Eliminar cuenta de cobro <?= $cuenta['numero'] ?>?')"
-                                        class="text-red-600 hover:text-red-800 font-semibold"
-                                        title="Eliminar">
-                                    <i class="fas fa-trash-alt"></i>
-                                </button>
-                                <?php endif; ?>
-                            </div>
+                            <button type="button" class="fv-kebab" aria-label="Acciones" title="Acciones"
+                                    data-id="<?= (int)$cuenta['id'] ?>"
+                                    data-numero="<?= htmlspecialchars($cuenta['numero'], ENT_QUOTES) ?>"
+                                    data-cliente="<?= htmlspecialchars($cuenta['cliente_nombre'], ENT_QUOTES) ?>"
+                                    onclick="abrirSheetCuenta(this)">&#8942;</button>
                         </td>
                     </tr>
                     <?php endforeach; ?>
@@ -104,3 +129,25 @@
         </div>
     <?php endif; ?>
 </div>
+
+<script>
+// Sheet de acciones por cuenta de cobro (patrón ⋮)
+function abrirSheetCuenta(btn) {
+    var d = btn.dataset;
+    var base = FORALV_URL + '/cuentas-cobro/' + d.id;
+    var items = [
+        { label: 'Ver detalle', icon: 'fa-eye', href: base },
+        {
+            label: 'Generar PDF', icon: 'fa-file-pdf',
+            onClick: function () { window.open(base + '/generar', '_blank'); }
+        }
+    ];
+    if (FORALV_ROLE === 'admin') {
+        items.push({
+            label: 'Eliminar', icon: 'fa-trash-alt', danger: true,
+            onClick: function () { confirmarEliminar(base + '/delete', '¿Eliminar cuenta de cobro ' + d.numero + '?'); }
+        });
+    }
+    fvOpenSheet('Cuenta ' + d.numero, d.cliente, items);
+}
+</script>

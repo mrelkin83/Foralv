@@ -53,6 +53,81 @@
             background-color: #f57c00;
             color: white;
         }
+
+        /* ══════════════════════════════════════════════════════════
+           Componentes mobile-first FORALV (.fv-*)
+           Tab bar inferior, FAB y bottom sheet de acciones.
+           Solo se muestran en móvil (<768px); el sheet vale para
+           escritorio también (max-width y centrado).
+           ══════════════════════════════════════════════════════════ */
+
+        /* ── Kebab (⋮) de acciones por fila — visible en todos los tamaños ── */
+        .fv-kebab {
+            background: none; border: none; cursor: pointer;
+            font-size: 20px; line-height: 1; padding: 2px 12px;
+            border-radius: 8px; color: #6b7280; font-weight: 700;
+        }
+        .fv-kebab:hover { background: #f3f4f6; color: #111827; }
+        .fv-kebab:active { transform: scale(.94); }
+        /* Variante para cabeceras oscuras o con gradiente */
+        .fv-kebab--light { color: #fff; }
+        .fv-kebab--light:hover { background: rgba(255,255,255,.2); color: #fff; }
+
+        /* ── Bottom sheet genérico ── */
+        #fv-sheet-backdrop {
+            display: none; position: fixed; inset: 0;
+            background: rgba(15,23,42,.5); z-index: 120;
+        }
+        #fv-sheet {
+            display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 121;
+            background: #fff; border-radius: 20px 20px 0 0;
+            box-shadow: 0 -12px 40px rgba(0,0,0,.25);
+            padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+            animation: fvSheetUp .22s ease-out; max-width: 520px; margin: 0 auto;
+        }
+        @keyframes fvSheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .fv-handle { width: 40px; height: 4px; border-radius: 99px; background: #e5e7eb; margin: 4px auto 10px; }
+        .fv-sheet-head { padding: 0 8px 10px; border-bottom: 1px solid #f1f5f9; margin-bottom: 6px; }
+        .fv-sheet-title { font-weight: 800; font-size: 16px; color: #111827; }
+        .fv-sheet-sub { font-size: 12px; color: #6b7280; margin-top: 2px; }
+        .fv-item {
+            display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+            background: none; border: none; cursor: pointer; padding: 14px 10px;
+            border-radius: 12px; font-size: 15px; font-weight: 600; color: #111827;
+        }
+        .fv-item:hover { background: #f3f4f6; }
+        .fv-item--danger { color: #dc2626; }
+        .fv-item i { width: 20px; text-align: center; }
+
+        /* ── Tab bar y FAB: ocultos por defecto, visibles solo en móvil ── */
+        #fv-fab, #fv-tabbar { display: none; }
+
+        @media (max-width: 767px) {
+            main { padding-bottom: 84px !important; }
+
+            #fv-tabbar {
+                display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 90;
+                background: #111827; border-top: 1px solid #1f2937;
+                padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+                box-shadow: 0 -6px 20px rgba(0,0,0,.25);
+            }
+            .fv-tab {
+                flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                gap: 3px; padding: 6px 2px; text-decoration: none;
+                color: #9ca3af; font-size: 11px; font-weight: 600; border-radius: 12px;
+            }
+            .fv-tab i { font-size: 19px; }
+            .fv-tab--on { color: #f57c00; }
+
+            #fv-fab {
+                display: flex; align-items: center; justify-content: center;
+                position: fixed; right: 18px; bottom: 90px; z-index: 91;
+                width: 58px; height: 58px; border-radius: 50%; font-size: 20px;
+                background: linear-gradient(135deg, #f57c00, #c2410c);
+                color: #fff; box-shadow: 0 10px 25px rgba(0,0,0,.35); text-decoration: none;
+            }
+            #fv-fab:active { transform: scale(.94); }
+        }
     </style>
 </head>
 <body class="bg-gray-100 font-sans">
