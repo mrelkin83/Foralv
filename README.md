@@ -4,7 +4,7 @@ Sistema web completo para la gestión de alquiler de maquinaria y herramientas d
 
 ## 🚀 Características Principales
 
-- ✅ **Gestión de Clientes** con codeudor solidario
+- ✅ **Gestión de Clientes**
 - ✅ **Catálogo de Equipos** con precios configurables
 - ✅ **Contratos de Arrendamiento** con items dinámicos
 - ✅ **Cuentas de Cobro** con generación de PDF fusionado

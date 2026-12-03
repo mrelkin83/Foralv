@@ -70,12 +70,11 @@ Sistema web completo de gestión de alquiler de maquinaria y herramientas de con
 - `ClienteModel.php` - Con método `findWithContratos()`
 - `ClienteController.php` - CRUD + búsqueda
 - `views/index.php` - Grid de tarjetas
-- `views/form.php` - Formulario con codeudor
+- `views/form.php` - Formulario de cliente
 - `views/show.php` - Detalle con historial
 
 **Características:**
 - CRUD completo de clientes/arrendatarios
-- **Codeudor solidario** (nombre, documento, teléfono)
 - Búsqueda en tiempo real
 - Vista de detalle con:
   - Historial de contratos del cliente
@@ -180,7 +179,7 @@ Sistema web completo de gestión de alquiler de maquinaria y herramientas de con
 
 #### 1. `migrations.sql` - Esquema Completo (9 Tablas)
 - `usuarios` - Usuarios del sistema
-- `clientes` - Clientes/arrendatarios + codeudor
+- `clientes` - Clientes/arrendatarios
 - `equipos` - Catálogo de equipos
 - `contratos` - Contratos de arrendamiento
 - `contrato_items` - Items de cada contrato
@@ -495,7 +494,7 @@ icacls storage /grant Everyone:(OI)(CI)F /T
 Un sistema de gestión de alquiler de maquinaria **100% funcional** con las siguientes capacidades:
 
 ✅ **Gestionar equipos** del catálogo
-✅ **Gestionar clientes** con codeudor solidario
+✅ **Gestionar clientes**
 ✅ **Crear cuentas de cobro** con tabla dinámica de items
 ✅ **Generar PDF fusionado** (cuenta + adjuntos) listo para imprimir
 ✅ **Dashboard con métricas** en tiempo real

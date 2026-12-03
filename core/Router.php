@@ -17,7 +17,16 @@ class Router
      * Rutas públicas que no requieren autenticación
      * @var array
      */
-    private array $publicRoutes = ['/login'];
+    private array $publicRoutes = [
+        '/login',
+        // Firma electrónica: el cliente firma desde un enlace con token, sin sesión
+        '/firmar/{token}',
+        '/firmar/{token}/documento',
+        '/firmar/{token}/verificar',
+        // Descarga de la copia firmada con enlace temporal
+        '/copia/{token}',
+        '/copia/{token}/verificar',
+    ];
 
     /**
      * Registra una nueva ruta
@@ -72,7 +81,7 @@ class Router
 
                 // Verificar token anti-CSRF en toda petición que modifique estado
                 if ($method !== 'GET' && $method !== 'HEAD' && $method !== 'OPTIONS') {
-                    $this->checkCsrf();
+                    $this->checkCsrf($route['path']);
                 }
 
                 // Extraer parámetros de la URL
@@ -187,13 +196,25 @@ class Router
      *
      * @return void
      */
-    private function checkCsrf(): void
+    private function checkCsrf(string $rutaPath = ''): void
     {
         $token = $_POST[Csrf::FIELD_NAME]
             ?? ($_SERVER['HTTP_' . str_replace('-', '_', strtoupper(Csrf::HEADER_NAME))] ?? null);
 
         if (Csrf::verify($token)) {
             return;
+        }
+
+        // Rutas públicas de firma: el cliente no tiene sesión de usuario ni /dashboard
+        if (str_starts_with($rutaPath, '/firmar/') || str_starts_with($rutaPath, '/copia/')) {
+            http_response_code(419);
+            header('Cache-Control: private, no-store, max-age=0');
+            header('X-Robots-Tag: noindex, nofollow');
+            $titulo = 'Sesión expirada';
+            $texto = 'La sesión expiró. Vuelva a abrir el enlace.';
+            $tipo = 'warning';
+            require MODULES_PATH . '/firmas/views/mensaje.php';
+            exit;
         }
 
         $esAjax = (

@@ -16,6 +16,13 @@ define('APP_URL', 'https://tu-dominio.com');
 // Modo debug (cambiar a false en producción)
 define('APP_DEBUG', false);
 
+// API key de CloudConvert (convierte los DOCX firmados a PDF idéntico al Word).
+// Vacía = PDF en formato básico (respaldo local). Ver docus/CLOUDCONVERT.md
+define('CLOUDCONVERT_API_KEY', '');
+
+// Lector de huella dactilar: 'ninguno' (solo foto) | 'digitalpersona' (ver docus/LECTOR_HUELLA.md)
+define('HUELLA_LECTOR', 'ninguno');
+
 // Zona horaria
 date_default_timezone_set('America/Bogota');
 
@@ -29,6 +36,10 @@ setlocale(LC_TIME, 'es_CO.UTF-8', 'es_CO', 'Spanish_Colombia');
 define('EMPRESA_NOMBRE', 'TU_EMPRESA');
 define('EMPRESA_PROPIETARIO', 'NOMBRE DEL PROPIETARIO');
 define('EMPRESA_PROPIETARIO_CC', '0.000.000');
+
+// Firma y huella del arrendador (se insertan por defecto en contrato y acta). Ruta privada, no servida por web.
+define('EMPRESA_FIRMA_PATH', __DIR__ . '/../storage/empresa/firma_arrendador.png');
+define('EMPRESA_HUELLA_PATH', __DIR__ . '/../storage/empresa/huella_arrendador.png');
 
 define('COBRADOR_NOMBRE', 'NOMBRE DEL COBRADOR');
 define('COBRADOR_NIT', '000000000-0');

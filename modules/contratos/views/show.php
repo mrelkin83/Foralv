@@ -46,6 +46,79 @@ $esLiquidado = !empty($contrato['fecha_liquidacion']);
         <!-- Columna Principal -->
         <div class="lg:col-span-2 space-y-6">
 
+            <!-- Estado de pago -->
+            <?php
+            [$pagoLbl, $pagoCls] = ContratoModel::badgePago($estadoPago);
+            $modalidadLbl = ['completo' => 'Pago completo', 'abono' => 'Abono parcial', 'sin_anticipo' => 'Sin anticipo (crédito)'][$contrato['modalidad_pago'] ?? 'completo'] ?? 'Pago completo';
+            $valorEsEstimado = $esIndefinido && !$esLiquidado;
+            ?>
+            <div class="bg-white rounded-lg shadow-md p-6" id="estadoPago">
+                <div class="flex items-start justify-between gap-2 mb-4">
+                    <h2 class="text-xl font-bold text-gray-900 flex items-center gap-2">
+                        <i class="fas fa-wallet text-primary-500"></i>
+                        Estado de pago
+                    </h2>
+                    <span class="px-3 py-1 text-sm font-semibold rounded-full <?= $pagoCls ?>"><?= $pagoLbl ?></span>
+                </div>
+
+                <div class="text-sm text-gray-600 mb-4">
+                    Forma de pago pactada: <strong class="text-gray-900"><?= $modalidadLbl ?></strong>
+                    <?php if (!empty($contrato['autorizado_por']) && ($contrato['modalidad_pago'] ?? 'completo') !== 'completo'): ?>
+                        <br><span class="text-xs">Autorizado por <?= htmlspecialchars($autorizadoPor ?? 'usuario eliminado') ?>
+                        <?php if (!empty($contrato['fecha_autorizacion'])): ?>el <?= date('d/m/Y H:i', strtotime($contrato['fecha_autorizacion'])) ?><?php endif; ?></span>
+                    <?php endif; ?>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+                    <div class="bg-gray-50 rounded-lg p-3">
+                        <div class="text-xs text-gray-500"><?= $esLiquidado ? 'Valor liquidado' : ($valorEsEstimado ? 'Valor a cobrar (estimado)' : 'Valor a cobrar') ?></div>
+                        <div class="text-lg font-bold text-gray-900">$<?= number_format($valorACobrar, 0, ',', '.') ?></div>
+                    </div>
+                    <div class="bg-gray-50 rounded-lg p-3">
+                        <div class="text-xs text-gray-500">Total pagado</div>
+                        <div class="text-lg font-bold text-green-600">$<?= number_format($pagado, 0, ',', '.') ?></div>
+                    </div>
+                    <div class="rounded-lg p-3 <?= $saldo > 0 ? 'bg-red-50 border border-red-200' : 'bg-gray-50' ?>">
+                        <div class="text-xs text-gray-500">Saldo pendiente</div>
+                        <div class="text-xl font-bold <?= $saldo > 0 ? 'text-red-600' : 'text-gray-900' ?>">$<?= number_format($saldo, 0, ',', '.') ?></div>
+                    </div>
+                </div>
+                <?php if ($pagado > $valorACobrar && $esLiquidado): ?>
+                    <p class="text-xs text-blue-700 mb-3"><i class="fas fa-info-circle"></i> Saldo a favor del cliente: $<?= number_format($pagado - $valorACobrar, 0, ',', '.') ?></p>
+                <?php endif; ?>
+
+                <?php if ($saldo > 0 && $contrato['estado'] !== 'cancelado'): ?>
+                    <button type="button" onclick="registrarAbono()"
+                            class="w-full sm:w-auto bg-green-600 hover:bg-green-700 text-white px-5 py-3 rounded-lg font-semibold transition mb-4">
+                        <i class="fas fa-hand-holding-usd"></i>
+                        Registrar abono
+                    </button>
+                <?php endif; ?>
+
+                <h3 class="text-sm font-semibold text-gray-700 mb-2">Pagos registrados</h3>
+                <?php if (empty($pagos)): ?>
+                    <p class="text-sm text-gray-500">Aún no hay pagos registrados para este contrato.</p>
+                <?php else: ?>
+                    <div class="divide-y divide-gray-100 border border-gray-100 rounded-lg">
+                        <?php foreach ($pagos as $pg): ?>
+                            <div class="p-3 flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="text-sm text-gray-900" style="word-break:break-word;"><?= htmlspecialchars($pg['concepto']) ?></div>
+                                    <div class="text-xs text-gray-500">
+                                        <?= date('d/m/Y H:i', strtotime($pg['created_at'])) ?> &middot;
+                                        <?= htmlspecialchars(ucfirst($pg['metodo_pago'] ?? '')) ?>
+                                        <?php if (!empty($pg['usuario_nombre'])): ?>&middot; <?= htmlspecialchars($pg['usuario_nombre']) ?><?php endif; ?>
+                                    </div>
+                                </div>
+                                <div class="text-sm font-bold whitespace-nowrap <?= $pg['tipo'] === 'ingreso' ? 'text-green-600' : 'text-red-600' ?>">
+                                    <?= $pg['tipo'] === 'ingreso' ? '+' : '-' ?>$<?= number_format((float) $pg['valor'], 0, ',', '.') ?>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+
             <!-- Datos del Cliente -->
             <div class="bg-white rounded-lg shadow-md p-6">
                 <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
@@ -181,12 +254,151 @@ $esLiquidado = !empty($contrato['fecha_liquidacion']);
 
         <!-- Sidebar -->
         <div class="lg:col-span-1 space-y-6">
+            <!-- Firma electrónica -->
+            <?php
+            $firma = $firma ?? null;
+            $firmaEstado = 'sin_enviar';
+            if ($firma) {
+                $firmaEstado = $firma['estado'];
+                if ($firmaEstado === 'pendiente' && strtotime($firma['expira_en']) < time()) {
+                    $firmaEstado = 'vencido';
+                }
+            }
+            $firmaBadge = match ($firmaEstado) {
+                'pendiente' => ['bg-yellow-100 text-yellow-800', 'Pendiente (vence ' . date('d/m/Y H:i', strtotime($firma['expira_en'] ?? 'now')) . ')'],
+                'firmado' => ['bg-green-100 text-green-800', empty($firma['huella_path'])
+                    ? 'Firmado (' . date('d/m/Y', strtotime($firma['firmado_en'] ?? 'now')) . ') – huella pendiente'
+                    : 'Completo (firma y huella)'],
+                'vencido' => ['bg-red-100 text-red-800', 'Vencido'],
+                'anulado' => ['bg-gray-200 text-gray-700', 'Anulado'],
+                default => ['bg-gray-100 text-gray-700', 'Sin enviar'],
+            };
+            ?>
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-bold text-gray-900 mb-3 flex items-center gap-2">
+                    <i class="fas fa-signature text-primary-500"></i>
+                    Firma electrónica
+                </h3>
+
+                <span class="inline-block px-3 py-1 text-xs font-semibold rounded-full mb-4 <?= $firmaBadge[0] ?>">
+                    <?= htmlspecialchars($firmaBadge[1]) ?>
+                </span>
+
+                <?php if ($firmaEstado === 'firmado'): ?>
+                    <div class="space-y-3">
+                        <div class="border border-gray-200 rounded-lg bg-white p-2 flex items-center justify-center">
+                            <img src="<?= APP_URL ?>/firmas/<?= (int) $firma['id'] ?>/imagen/firma"
+                                 alt="Firma del cliente" class="max-h-24 w-auto">
+                        </div>
+                        <dl class="text-sm space-y-1">
+                            <div class="flex justify-between gap-3">
+                                <dt class="text-gray-600">Fecha:</dt>
+                                <dd class="font-semibold text-gray-900"><?= date('d/m/Y H:i', strtotime($firma['firmado_en'])) ?></dd>
+                            </div>
+                            <div class="flex justify-between gap-3">
+                                <dt class="text-gray-600">IP:</dt>
+                                <dd class="font-semibold text-gray-900"><?= htmlspecialchars($firma['ip'] ?? '-') ?></dd>
+                            </div>
+                            <div class="flex justify-between gap-3">
+                                <dt class="text-gray-600">Cédula verificada:</dt>
+                                <dd class="font-semibold text-gray-900"><?= htmlspecialchars($firma['doc_verificado'] ?? '-') ?></dd>
+                            </div>
+                        </dl>
+
+                        <?php if (empty($firma['huella_path'])): ?>
+                            <a href="<?= APP_URL ?>/contratos/<?= (int) $contrato['id'] ?>/huella"
+                               class="w-full min-h-[44px] bg-primary-500 hover:bg-primary-600 text-white font-semibold py-2 px-3 rounded-lg transition flex items-center justify-center gap-2">
+                                <i class="fas fa-fingerprint"></i>
+                                Registrar huella
+                            </a>
+                        <?php else: ?>
+                            <div class="border border-gray-200 rounded-lg bg-white p-2 flex items-center justify-center">
+                                <img src="<?= APP_URL ?>/firmas/<?= (int) $firma['id'] ?>/imagen/huella"
+                                     alt="Huella del cliente" class="max-h-28 w-auto">
+                            </div>
+
+                            <?php if (!empty($firma['copia_token_hash']) && !empty($firma['copia_expira_en'])): ?>
+                                <p class="text-xs text-gray-600">
+                                    <i class="fas fa-paper-plane text-green-600"></i>
+                                    Copia enviada &middot; <?= strtotime($firma['copia_expira_en']) < time() ? 'venció' : 'vence' ?> <?= date('d/m/Y', strtotime($firma['copia_expira_en'])) ?>
+                                </p>
+                            <?php endif; ?>
+
+                            <?php if (($firma['copia_modo'] ?? null) === 'basico'): ?>
+                                <div class="bg-yellow-50 border border-yellow-300 text-yellow-800 rounded-lg p-2 text-xs flex gap-2">
+                                    <i class="fas fa-triangle-exclamation mt-0.5"></i>
+                                    <span>PDF en formato básico (servicio de conversión no disponible)</span>
+                                </div>
+                                <form method="POST" action="<?= APP_URL ?>/contratos/<?= (int) $contrato['id'] ?>/firma/regenerar">
+                                    <?= Csrf::field() ?>
+                                    <button type="submit"
+                                            class="w-full min-h-[44px] bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-2 px-3 rounded-lg transition flex items-center justify-center gap-2">
+                                        <i class="fas fa-rotate"></i>
+                                        Regenerar PDF
+                                    </button>
+                                </form>
+                            <?php endif; ?>
+
+                            <button type="button" onclick="enviarCopia()"
+                                    class="w-full min-h-[44px] bg-green-500 hover:bg-green-600 text-white font-semibold py-2 px-3 rounded-lg transition flex items-center justify-center gap-2">
+                                <i class="fa-brands fa-whatsapp text-lg"></i>
+                                Enviar copia por WhatsApp
+                            </button>
+                            <a href="<?= APP_URL ?>/firmas/<?= (int) $firma['id'] ?>/pdf" target="_blank" rel="noopener"
+                               class="w-full min-h-[44px] bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-3 rounded-lg transition flex items-center justify-center gap-2">
+                                <i class="fas fa-file-pdf"></i>
+                                Ver PDF firmado
+                            </a>
+                            <?php if (Auth::isAdmin()): ?>
+                                <a href="<?= APP_URL ?>/contratos/<?= (int) $contrato['id'] ?>/huella"
+                                   class="block text-center text-sm text-gray-500 hover:text-gray-800 underline">
+                                    Reemplazar huella
+                                </a>
+                            <?php endif; ?>
+                        <?php endif; ?>
+
+                        <?php if (Auth::isAdmin()): ?>
+                            <button type="button" onclick="reemplazarFirma()"
+                                    class="block w-full text-center text-sm text-red-500 hover:text-red-700 underline">
+                                Enviar nueva firma (reemplaza la actual)
+                            </button>
+                        <?php endif; ?>
+                    </div>
+                <?php else: ?>
+                    <div class="space-y-2">
+                        <button type="button" onclick="crearFirma('whatsapp')"
+                                class="w-full min-h-[44px] bg-green-500 hover:bg-green-600 text-white font-semibold py-2 px-3 rounded-lg transition flex items-center justify-center gap-2">
+                            <i class="fa-brands fa-whatsapp text-lg"></i>
+                            <?= $firmaEstado === 'sin_enviar' ? 'Enviar por WhatsApp' : 'Reenviar por WhatsApp' ?>
+                        </button>
+                        <button type="button" onclick="crearFirma('mostrador')"
+                                class="w-full min-h-[44px] bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-3 rounded-lg transition flex items-center justify-center gap-2">
+                            <i class="fas fa-pen-nib"></i>
+                            Firmar en mostrador
+                        </button>
+                        <?php if ($firmaEstado === 'pendiente'): ?>
+                            <button type="button" onclick="anularFirma()"
+                                    class="w-full min-h-[44px] bg-white border border-red-300 text-red-600 hover:bg-red-50 font-semibold py-2 px-3 rounded-lg transition flex items-center justify-center gap-2">
+                                <i class="fas fa-ban"></i>
+                                Anular
+                            </button>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+
             <!-- Documentos a Imprimir -->
             <div class="bg-white rounded-lg shadow-md p-6">
                 <h3 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                     <i class="fas fa-file-pdf text-primary-500"></i>
                     Documentos a Imprimir
                 </h3>
+                <?php if (!empty($docsFirmados)): ?>
+                    <p class="text-xs text-green-700 mb-3 flex items-center gap-1">
+                        <i class="fas fa-signature"></i>
+                        Se descargarán con firma y huella
+                    </p>
+                <?php endif; ?>
                 <div class="grid grid-cols-2 gap-2">
                     <form method="POST" action="<?= APP_URL ?>/documentos/generar-contrato" target="_blank">
                         <input type="hidden" name="contrato_id" value="<?= $contrato['id'] ?>">
@@ -368,23 +580,202 @@ $esLiquidado = !empty($contrato['fecha_liquidacion']);
 </div>
 
 <script>
+// ── Firma electrónica ──
+const FIRMA_URL_CREAR = '<?= APP_URL ?>/contratos/<?= (int) $contrato['id'] ?>/firma/crear';
+const FIRMA_URL_COPIA = '<?= APP_URL ?>/contratos/<?= (int) $contrato['id'] ?>/firma/copia';
+const FIRMA_URL_ANULAR = '<?= APP_URL ?>/contratos/<?= (int) $contrato['id'] ?>/firma/anular';
+const FIRMA_CSRF = <?= json_encode(Csrf::token()) ?>;
+const FIRMA_CSRF_CAMPO = <?= json_encode(Csrf::FIELD_NAME) ?>;
+
+async function crearFirma(canal, reemplazar = false) {
+    // La ventana se abre ANTES del fetch (dentro del gesto del usuario) para evitar el bloqueo de popups
+    const ventana = window.open('', '_blank');
+    if (ventana) ventana.opener = null;
+
+    try {
+        const datos = new FormData();
+        datos.append('canal', canal);
+        if (reemplazar) datos.append('reemplazar', '1');
+
+        const resp = await fetch(FIRMA_URL_CREAR, {
+            method: 'POST',
+            headers: { 'X-CSRF-Token': FIRMA_CSRF, 'Accept': 'application/json' },
+            body: datos
+        });
+        // Se parsea desde el primer "{" por si PHP antepone avisos (display_errors en desarrollo)
+        const texto = await resp.text();
+        const inicio = texto.indexOf('{');
+        const r = JSON.parse(inicio >= 0 ? texto.slice(inicio) : '{}');
+        if (!resp.ok || !r.ok) throw new Error(r.message || 'No se pudo crear la solicitud de firma');
+
+        if (canal === 'mostrador') {
+            if (ventana) ventana.location = r.url_firma; else window.open(r.url_firma, '_blank');
+            location.reload();
+            return;
+        }
+
+        if (ventana) ventana.location = r.whatsapp_url; else window.open(r.whatsapp_url, '_blank');
+
+        Swal.fire({
+            icon: 'success',
+            title: 'Enlace de firma creado',
+            html: '<p class="mb-3 text-sm text-gray-600">Se abrió WhatsApp con el mensaje. El enlace vence en 72 horas.</p>' +
+                  '<input id="firmaUrlCopiable" class="swal2-input" readonly style="font-size:.8rem">',
+            didOpen: () => { document.getElementById('firmaUrlCopiable').value = r.url_firma; },
+            showDenyButton: true,
+            denyButtonText: '<i class="fas fa-copy"></i> Copiar enlace',
+            denyButtonColor: '#3b82f6',
+            confirmButtonText: 'Listo',
+            confirmButtonColor: '#16a34a',
+            preDeny: () => {
+                const campo = document.getElementById('firmaUrlCopiable');
+                campo.select();
+                (navigator.clipboard ? navigator.clipboard.writeText(r.url_firma) : Promise.reject())
+                    .catch(() => document.execCommand('copy'));
+                Swal.showValidationMessage('Enlace copiado');
+                return false;
+            }
+        }).then(() => location.reload());
+    } catch (e) {
+        if (ventana) ventana.close();
+        Swal.fire({ icon: 'error', title: 'Error', text: e.message, confirmButtonColor: '#d33' });
+    }
+}
+
+async function enviarCopia() {
+    // Ventana abierta antes del fetch para evitar el bloqueo de popups
+    const ventana = window.open('', '_blank');
+    if (ventana) ventana.opener = null;
+
+    try {
+        const resp = await fetch(FIRMA_URL_COPIA, {
+            method: 'POST',
+            headers: { 'X-CSRF-Token': FIRMA_CSRF, 'Accept': 'application/json' }
+        });
+        const texto = await resp.text();
+        const inicio = texto.indexOf('{');
+        const r = JSON.parse(inicio >= 0 ? texto.slice(inicio) : '{}');
+        if (!resp.ok || !r.ok) throw new Error(r.message || 'No se pudo crear el enlace de la copia');
+
+        if (ventana) ventana.location = r.whatsapp_url; else window.open(r.whatsapp_url, '_blank');
+
+        Swal.fire({
+            icon: 'success',
+            title: 'Enlace de la copia creado',
+            html: '<p class="mb-3 text-sm text-gray-600">Se abrió WhatsApp con el mensaje. El enlace estará disponible 30 días.</p>' +
+                  '<input id="copiaUrlCopiable" class="swal2-input" readonly style="font-size:.8rem">',
+            didOpen: () => { document.getElementById('copiaUrlCopiable').value = r.url_copia; },
+            showDenyButton: true,
+            denyButtonText: '<i class="fas fa-copy"></i> Copiar enlace',
+            denyButtonColor: '#3b82f6',
+            confirmButtonText: 'Listo',
+            confirmButtonColor: '#16a34a',
+            preDeny: () => {
+                document.getElementById('copiaUrlCopiable').select();
+                (navigator.clipboard ? navigator.clipboard.writeText(r.url_copia) : Promise.reject())
+                    .catch(() => document.execCommand('copy'));
+                Swal.showValidationMessage('Enlace copiado');
+                return false;
+            }
+        }).then(() => location.reload());
+    } catch (e) {
+        if (ventana) ventana.close();
+        Swal.fire({ icon: 'error', title: 'Error', text: e.message, confirmButtonColor: '#d33' });
+    }
+}
+
+function reemplazarFirma() {
+    Swal.fire({
+        icon: 'warning',
+        title: 'Ya existe un contrato firmado',
+        text: '¿Reemplazar? La firma actual quedará anulada y el cliente deberá firmar de nuevo.',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#6b7280',
+        confirmButtonText: 'Sí, reemplazar',
+        cancelButtonText: 'Cancelar'
+    }).then((res) => { if (res.isConfirmed) crearFirma('whatsapp', true); });
+}
+
+function anularFirma() {
+    Swal.fire({
+        icon: 'warning',
+        title: 'Anular solicitud de firma',
+        text: 'El enlace enviado al cliente dejará de funcionar.',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#6b7280',
+        confirmButtonText: 'Sí, anular',
+        cancelButtonText: 'Cancelar'
+    }).then((res) => {
+        if (!res.isConfirmed) return;
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = FIRMA_URL_ANULAR;
+        const csrf = document.createElement('input');
+        csrf.type = 'hidden';
+        csrf.name = FIRMA_CSRF_CAMPO;
+        csrf.value = FIRMA_CSRF;
+        form.appendChild(csrf);
+        document.body.appendChild(form);
+        form.submit();
+    });
+}
+</script>
+
+<script>
+const LIQ_TARIFA_DIARIA = <?= json_encode(array_reduce($contrato['items'], fn($c, $i) => $c + (float) $i['cantidad'] * (float) $i['valor_unitario'], 0.0)) ?>;
+const LIQ_FECHA_INICIO = <?= json_encode($contrato['fecha_inicio']) ?>;
+const LIQ_PAGADO = <?= json_encode((float) $pagado) ?>;
+const CONTRATO_ID = <?= (int) $contrato['id'] ?>;
+const METODOS_PAGO_OPTS = `
+    <option value="efectivo">Efectivo</option>
+    <option value="nequi">Nequi</option>
+    <option value="daviplata">Daviplata</option>
+    <option value="bre-b">Bre-B</option>
+    <option value="transferencia">Transferencia</option>
+    <option value="cheque">Cheque</option>
+    <option value="otro">Otro</option>`;
+
+function fmtCOP(n) { return '$' + Math.round(n).toLocaleString('es-CO'); }
+
+// Envía un POST con campos ocultos + token CSRF
+function postForm(action, campos) {
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = action;
+    Object.entries(Object.assign({ _csrf_token: foralvCsrfToken() }, campos)).forEach(([n, v]) => {
+        const i = document.createElement('input');
+        i.type = 'hidden'; i.name = n; i.value = v;
+        form.appendChild(i);
+    });
+    document.body.appendChild(form);
+    form.submit();
+}
+
+// Mismo cálculo que ContratoController::liquidar() (días reales, mínimo 1)
+function calcLiquidacion(fecha) {
+    const ms = Date.parse(fecha + 'T00:00:00Z') - Date.parse(LIQ_FECHA_INICIO + 'T00:00:00Z');
+    const dias = Math.max(1, Math.ceil(ms / 86400000) + 1);
+    const valor = LIQ_TARIFA_DIARIA * dias;
+    return { dias, valor, saldo: valor - LIQ_PAGADO };
+}
+
 function liquidarContrato() {
     Swal.fire({
         title: 'Liquidar Contrato Indefinido',
-        text: 'Ingrese la fecha de devolución de la herramienta y el método de pago.',
         icon: 'info',
         html: `
             <div class="text-left">
                 <label class="block text-sm font-medium text-gray-700 mb-1">Fecha de Devolución:</label>
                 <input type="date" id="fechaLiquidacion" class="swal2-input" value="<?= date('Y-m-d') ?>">
-                <label class="block text-sm font-medium text-gray-700 mb-1 mt-3">Método de Pago:</label>
-                <select id="metodoPagoLiquidacion" class="swal2-input">
-                    <option value="efectivo">Efectivo</option>
-                    <option value="nequi">Nequi</option>
-                    <option value="daviplata">Daviplata</option>
-                    <option value="transferencia">Transferencia</option>
-                    <option value="otro">Otro</option>
-                </select>
+                <div class="bg-gray-50 rounded-lg p-3 mt-3 text-sm space-y-1" id="liqResumen"></div>
+                <div id="liqPagoWrap">
+                    <label class="block text-sm font-medium text-gray-700 mb-1 mt-3">Valor que paga ahora (COP):</label>
+                    <input type="number" id="liqValorPago" class="swal2-input" min="0" step="1" inputmode="numeric">
+                    <label class="block text-sm font-medium text-gray-700 mb-1 mt-3">Método de Pago:</label>
+                    <select id="metodoPagoLiquidacion" class="swal2-input">${METODOS_PAGO_OPTS}</select>
+                </div>
             </div>
         `,
         showCancelButton: true,
@@ -392,43 +783,87 @@ function liquidarContrato() {
         cancelButtonColor: '#6b7280',
         confirmButtonText: '<i class="fas fa-calculator"></i> Liquidar',
         cancelButtonText: 'Cancelar',
+        didOpen: () => {
+            const fechaEl = document.getElementById('fechaLiquidacion');
+            const pagoEl = document.getElementById('liqValorPago');
+            const render = (resetPago) => {
+                const r = fechaEl.value ? calcLiquidacion(fechaEl.value) : null;
+                if (!r) { document.getElementById('liqResumen').textContent = ''; return; }
+                let html = `<div class="flex justify-between"><span>Valor liquidado (${r.dias} días):</span><strong>${fmtCOP(r.valor)}</strong></div>
+                            <div class="flex justify-between"><span>Pagado:</span><strong class="text-green-600">${fmtCOP(LIQ_PAGADO)}</strong></div>`;
+                if (r.saldo > 0) {
+                    html += `<div class="flex justify-between"><span>Saldo:</span><strong class="text-red-600">${fmtCOP(r.saldo)}</strong></div>`;
+                } else if (r.saldo < 0) {
+                    html += `<div class="flex justify-between"><span>Saldo a favor (se reembolsa):</span><strong class="text-blue-600">${fmtCOP(-r.saldo)}</strong></div>`;
+                } else {
+                    html += `<div class="flex justify-between"><span>Saldo:</span><strong>$0</strong></div>`;
+                }
+                document.getElementById('liqResumen').innerHTML = html;
+                // Con saldo: se puede pagar 0 o parcial. Sin saldo no hay campo de pago.
+                document.getElementById('liqPagoWrap').style.display = r.saldo > 0 ? '' : 'none';
+                pagoEl.max = Math.max(r.saldo, 0);
+                if (resetPago) pagoEl.value = Math.max(Math.round(r.saldo), 0);
+            };
+            fechaEl.addEventListener('change', () => render(true));
+            render(true);
+        },
         preConfirm: () => {
             const fecha = document.getElementById('fechaLiquidacion').value;
             if (!fecha) {
                 Swal.showValidationMessage('Debe ingresar la fecha de devolución');
                 return false;
             }
+            const r = calcLiquidacion(fecha);
+            let pago = 0;
+            if (r.saldo > 0) {
+                pago = parseFloat(document.getElementById('liqValorPago').value);
+                if (isNaN(pago) || pago < 0 || pago > Math.round(r.saldo)) {
+                    Swal.showValidationMessage('El valor a pagar debe estar entre $0 y ' + fmtCOP(r.saldo));
+                    return false;
+                }
+            }
             return {
                 fecha_liquidacion: fecha,
+                valor_pago: pago,
                 metodo_pago: document.getElementById('metodoPagoLiquidacion').value
             };
         }
     }).then((result) => {
         if (result.isConfirmed) {
-            const form = document.createElement('form');
-            form.method = 'POST';
-            form.action = '<?= APP_URL ?>/contratos/<?= $contrato['id'] ?>/liquidar';
+            postForm('<?= APP_URL ?>/contratos/<?= $contrato['id'] ?>/liquidar', result.value);
+        }
+    });
+}
 
-            const inputFecha = document.createElement('input');
-            inputFecha.type = 'hidden';
-            inputFecha.name = 'fecha_liquidacion';
-            inputFecha.value = result.value.fecha_liquidacion;
-            form.appendChild(inputFecha);
-
-            const inputPago = document.createElement('input');
-            inputPago.type = 'hidden';
-            inputPago.name = 'metodo_pago';
-            inputPago.value = result.value.metodo_pago;
-            form.appendChild(inputPago);
-
-            const csrfInput = document.createElement('input');
-            csrfInput.type = 'hidden';
-            csrfInput.name = '_csrf_token';
-            csrfInput.value = foralvCsrfToken();
-            form.appendChild(csrfInput);
-
-            document.body.appendChild(form);
-            form.submit();
+// Abono posterior sobre el saldo pendiente
+function registrarAbono() {
+    const saldo = <?= json_encode((float) $saldo) ?>;
+    Swal.fire({
+        title: 'Registrar abono',
+        html: `
+            <div class="text-left">
+                <p class="text-sm text-gray-600 mb-2">Saldo pendiente: <strong>${fmtCOP(saldo)}</strong></p>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Valor del abono (COP):</label>
+                <input type="number" id="abonoValor" class="swal2-input" min="1" max="${saldo}" step="1" inputmode="numeric" value="${Math.round(saldo)}">
+                <label class="block text-sm font-medium text-gray-700 mb-1 mt-3">Método de pago:</label>
+                <select id="abonoMetodo" class="swal2-input">${METODOS_PAGO_OPTS}</select>
+            </div>`,
+        showCancelButton: true,
+        confirmButtonColor: '#16a34a',
+        cancelButtonColor: '#6b7280',
+        confirmButtonText: 'Registrar',
+        cancelButtonText: 'Cancelar',
+        preConfirm: () => {
+            const v = parseFloat(document.getElementById('abonoValor').value);
+            if (!(v > 0) || v > saldo) {
+                Swal.showValidationMessage('El abono debe ser mayor a $0 y no superar el saldo');
+                return false;
+            }
+            return { valor_abono: v, metodo_pago: document.getElementById('abonoMetodo').value };
+        }
+    }).then((result) => {
+        if (result.isConfirmed) {
+            postForm('<?= APP_URL ?>/contratos/' + CONTRATO_ID + '/abono', result.value);
         }
     });
 }
@@ -542,6 +977,7 @@ function cambiarEstado(nuevoEstado) {
         'fecha_fin'     => $contrato['fecha_fin'],
         'valor_total'   => $contrato['valor_total'],
         'tipo_duracion' => $contrato['tipo_duracion'] ?? 'fijo',
+        'observaciones' => $contrato['observaciones'] ?? '',
     ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
 
     if (confirm(mensajes[nuevoEstado])) {
@@ -556,7 +992,7 @@ function cambiarEstado(nuevoEstado) {
         form.appendChild(inputEstado);
 
         // Copiar los demás campos con sus valores reales para no perderlos
-        ['cliente_id', 'fecha_inicio', 'fecha_fin', 'valor_total', 'tipo_duracion'].forEach(field => {
+        ['cliente_id', 'fecha_inicio', 'fecha_fin', 'valor_total', 'tipo_duracion', 'observaciones'].forEach(field => {
             const input = document.createElement('input');
             input.type = 'hidden';
             input.name = field;

@@ -129,4 +129,119 @@ class ContratoModel extends BaseModel
             throw $e;
         }
     }
+
+    // ── Estado de pago (fuente de verdad: caja_movimientos del contrato) ──
+
+    /** Modalidades de pago permitidas al crear un contrato */
+    public const MODALIDADES = ['completo', 'abono', 'sin_anticipo'];
+
+    /** Métodos de pago válidos (ENUM de caja_movimientos.metodo_pago) */
+    public const METODOS_PAGO = ['efectivo', 'transferencia', 'nequi', 'daviplata', 'bre-b', 'cheque', 'otro'];
+
+    /**
+     * Total pagado por el cliente: ingresos - egresos (reembolsos) del contrato
+     */
+    public static function getPagado(int $id): float
+    {
+        self::init();
+        $row = self::$db->query(
+            "SELECT COALESCE(SUM(CASE WHEN tipo = 'ingreso' THEN valor ELSE -valor END), 0) AS pagado
+             FROM caja_movimientos WHERE contrato_id = ?",
+            [$id]
+        )->fetch();
+        return round((float) ($row['pagado'] ?? 0), 2);
+    }
+
+    /**
+     * Valor que se debe cobrar: el liquidado si el contrato ya se liquidó,
+     * si no el valor_total
+     */
+    public static function getValorACobrar(array $contrato): float
+    {
+        if (!empty($contrato['fecha_liquidacion']) && $contrato['valor_liquidado'] !== null) {
+            return round((float) $contrato['valor_liquidado'], 2);
+        }
+        return round((float) $contrato['valor_total'], 2);
+    }
+
+    /**
+     * Saldo pendiente = max(valor a cobrar - pagado, 0)
+     *
+     * @param float|null $pagado Si ya se conoce (listados), evita otra consulta
+     */
+    public static function getSaldo(array $contrato, ?float $pagado = null): float
+    {
+        $pagado ??= self::getPagado((int) $contrato['id']);
+        return max(round(self::getValorACobrar($contrato) - $pagado, 2), 0.0);
+    }
+
+    /**
+     * Estado de pago derivado: 'pagado' | 'abono' | 'sin_anticipo'
+     */
+    public static function estadoPago(float $saldo, float $pagado): string
+    {
+        if (round($saldo, 2) <= 0) return 'pagado';
+        return round($pagado, 2) > 0 ? 'abono' : 'sin_anticipo';
+    }
+
+    /**
+     * Etiqueta y clases Tailwind del badge de estado de pago
+     *
+     * @return array{0:string,1:string}
+     */
+    public static function badgePago(string $estadoPago): array
+    {
+        return match ($estadoPago) {
+            'pagado' => ['Pagado', 'bg-green-100 text-green-800'],
+            'abono' => ['Abono parcial', 'bg-yellow-100 text-yellow-800'],
+            default => ['Sin anticipo', 'bg-red-100 text-red-800'],
+        };
+    }
+
+    /**
+     * Movimientos de caja del contrato (para la lista de pagos)
+     */
+    public static function getPagos(int $id): array
+    {
+        self::init();
+        return self::$db->query(
+            "SELECT cm.id, cm.tipo, cm.concepto, cm.valor, cm.metodo_pago, cm.created_at, u.nombre AS usuario_nombre
+             FROM caja_movimientos cm
+             LEFT JOIN usuarios u ON u.id = cm.created_by
+             WHERE cm.contrato_id = ?
+             ORDER BY cm.created_at ASC, cm.id ASC",
+            [$id]
+        )->fetchAll();
+    }
+
+    /**
+     * Todos los contratos con cliente, pagado, saldo y estado de pago
+     * (un solo query con subconsulta agregada, sin N+1)
+     */
+    public static function allConPago(): array
+    {
+        self::init();
+        $rows = self::$db->query(
+            "SELECT c.*, COALESCE(cl.nombre, 'Sin cliente') AS cliente_nombre,
+                    COALESCE(p.pagado, 0) AS pagado
+             FROM contratos c
+             LEFT JOIN clientes cl ON cl.id = c.cliente_id
+             LEFT JOIN (
+                 SELECT contrato_id,
+                        SUM(CASE WHEN tipo = 'ingreso' THEN valor ELSE -valor END) AS pagado
+                 FROM caja_movimientos
+                 WHERE contrato_id IS NOT NULL
+                 GROUP BY contrato_id
+             ) p ON p.contrato_id = c.id
+             ORDER BY c.id ASC"
+        )->fetchAll();
+
+        foreach ($rows as &$r) {
+            $r['pagado'] = round((float) $r['pagado'], 2);
+            $r['saldo'] = self::getSaldo($r, $r['pagado']);
+            $r['estado_pago'] = self::estadoPago($r['saldo'], $r['pagado']);
+        }
+        unset($r);
+        return $rows;
+    }
 }

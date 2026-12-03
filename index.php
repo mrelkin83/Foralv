@@ -120,6 +120,25 @@ try {
     $router->add('POST', '/contratos/{id}/delete', 'ContratoController@delete');
     $router->add('POST', '/contratos/{id}/liquidar', 'ContratoController@liquidar');
     $router->add('POST', '/contratos/{id}/renovar', 'ContratoController@renovar');
+    $router->add('POST', '/contratos/{id}/abono', 'ContratoController@registrarAbono');
+
+    // ── Firma electrónica de contratos ──
+    $router->add('POST', '/contratos/{id}/firma/crear', 'FirmaController@crear');
+    $router->add('POST', '/contratos/{id}/firma/anular', 'FirmaController@anular');
+    $router->add('GET', '/contratos/{id}/huella', 'FirmaController@huella');
+    $router->add('POST', '/contratos/{id}/huella', 'FirmaController@guardarHuella');
+    $router->add('POST', '/contratos/{id}/firma/copia', 'FirmaController@copiaCrear');
+    $router->add('POST', '/contratos/{id}/firma/regenerar', 'FirmaController@regenerar');
+    $router->add('GET', '/firmas/{id}/imagen/firma', 'FirmaController@imagenFirma');
+    $router->add('GET', '/firmas/{id}/imagen/huella', 'FirmaController@imagenHuella');
+    $router->add('GET', '/firmas/{id}/pdf', 'FirmaController@pdf');
+    // Rutas PÚBLICAS (el cliente no inicia sesión; ver Router::$publicRoutes)
+    $router->add('GET', '/firmar/{token}', 'FirmaPublicController@mostrar');
+    $router->add('GET', '/firmar/{token}/documento', 'FirmaPublicController@documento');
+    $router->add('POST', '/firmar/{token}', 'FirmaPublicController@firmar');
+    $router->add('POST', '/firmar/{token}/verificar', 'FirmaPublicController@verificar');
+    $router->add('GET', '/copia/{token}', 'FirmaPublicController@copia');
+    $router->add('POST', '/copia/{token}/verificar', 'FirmaPublicController@verificarCopia');
 
     // ── Cuentas de Cobro ──
     $router->add('GET', '/cuentas-cobro', 'CuentaCobroController@index');

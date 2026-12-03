@@ -87,7 +87,7 @@ URL: `http://localhost/foralv`
 ✅ **Autenticación** - Login/Logout con sesiones
 ✅ **Dashboard** - Métricas y estadísticas
 ✅ **Equipos** - CRUD completo del catálogo
-✅ **Clientes** - CRUD con codeudor solidario
+✅ **Clientes** - CRUD completo
 ✅ **Contratos** - CRUD con items dinámicos *(requiere completar)*
 ✅ **Cuentas de Cobro** - Generación de PDF fusionado *(requiere completar)*
 ✅ **Documentos** - Generador de DOCX *(requiere completar)*

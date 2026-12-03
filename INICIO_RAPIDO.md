@@ -190,7 +190,7 @@ Verificar que exista la carpeta `vendor/` con archivos dentro.
 - ✅ **Autenticación** - Login/Logout
 - ✅ **Dashboard** - Métricas y estadísticas
 - ✅ **Equipos** - CRUD completo
-- ✅ **Clientes** - CRUD completo con codeudor
+- ✅ **Clientes** - CRUD completo
 - ✅ **Cuentas de Cobro** - Formulario + Generación PDF fusionado
 
 ### ⚠️ PENDIENTES (requieren implementación):

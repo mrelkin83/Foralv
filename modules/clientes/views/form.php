@@ -50,25 +50,6 @@
                 </div>
             </div>
 
-            <!-- Codeudor Solidario -->
-            <h3 class="text-lg font-bold text-gray-900 mb-4 border-b pb-2">
-                <i class="fas fa-user-shield mr-2 text-primary-500"></i>Codeudor Solidario (Opcional)
-            </h3>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 mb-2">Nombre del Codeudor</label>
-                    <input type="text" name="codeudor_nombre" value="<?= htmlspecialchars($cliente['codeudor_nombre'] ?? '') ?>" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500">
-                </div>
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 mb-2">C.C. del Codeudor</label>
-                    <input type="text" name="codeudor_doc" value="<?= htmlspecialchars($cliente['codeudor_doc'] ?? '') ?>" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500">
-                </div>
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 mb-2">Teléfono del Codeudor</label>
-                    <input type="text" name="codeudor_telefono" value="<?= htmlspecialchars($cliente['codeudor_telefono'] ?? '') ?>" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500">
-                </div>
-            </div>
-
             <!-- Notas -->
             <h3 class="text-lg font-bold text-gray-900 mb-4 border-b pb-2">
                 <i class="fas fa-sticky-note mr-2 text-primary-500"></i>Notas Adicionales

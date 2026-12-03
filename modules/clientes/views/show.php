@@ -22,17 +22,6 @@
                 <p class="text-sm"><i class="fas fa-city w-5 text-primary-500"></i> <?= htmlspecialchars($cliente['ciudad']) ?></p>
             </div>
 
-            <?php if ($cliente['codeudor_nombre']): ?>
-            <div class="border-t border-gray-200 p-6 bg-blue-50">
-                <h3 class="font-bold text-blue-900 mb-3"><i class="fas fa-user-shield mr-2"></i>Codeudor Solidario</h3>
-                <p class="text-sm text-blue-900 font-semibold"><?= htmlspecialchars($cliente['codeudor_nombre']) ?></p>
-                <p class="text-sm text-blue-700">CC: <?= htmlspecialchars($cliente['codeudor_doc']) ?></p>
-                <?php if ($cliente['codeudor_telefono']): ?>
-                <p class="text-sm text-blue-700">Tel: <?= htmlspecialchars($cliente['codeudor_telefono']) ?></p>
-                <?php endif; ?>
-            </div>
-            <?php endif; ?>
-
             <?php if (Auth::role() === 'admin'): ?>
             <div class="p-6 border-t border-gray-200">
                 <a href="<?= APP_URL ?>/clientes/<?= $cliente['id'] ?>/editar" class="block w-full text-center bg-primary-500 hover:bg-primary-600 text-white font-bold py-2 rounded-lg transition">

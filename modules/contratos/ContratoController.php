@@ -11,17 +11,8 @@ class ContratoController extends BaseController
      */
     public function index(): void
     {
-        $contratos = ContratoModel::all();
-
-        // Cargar datos de clientes
-        foreach ($contratos as &$contrato) {
-            $stmt = Database::getInstance()->query(
-                "SELECT nombre FROM clientes WHERE id = ?",
-                [$contrato['cliente_id']]
-            );
-            $cliente = $stmt->fetch();
-            $contrato['cliente_nombre'] = $cliente['nombre'] ?? 'Sin cliente';
-        }
+        // Contratos con cliente, pagado, saldo y estado de pago (un solo query)
+        $contratos = ContratoModel::allConPago();
 
         $this->render('contratos/index', [
             'title' => 'Contratos',
@@ -106,6 +97,30 @@ class ContratoController extends BaseController
                 }
             }
 
+            // Forma de pago: completo / abono parcial / sin anticipo
+            $modalidad = (string) $this->post('modalidad_pago', 'completo');
+            if (!in_array($modalidad, ContratoModel::MODALIDADES, true)) {
+                throw new Exception('La forma de pago seleccionada no es válida');
+            }
+
+            $valorTotal = (float) $this->post('valor_total');
+            $metodoPago = (string) $this->post('metodo_pago', 'efectivo');
+            $valorAbono = 0.0;
+
+            if ($modalidad !== 'sin_anticipo' && !in_array($metodoPago, ContratoModel::METODOS_PAGO, true)) {
+                throw new Exception('El método de pago seleccionado no es válido');
+            }
+
+            if ($modalidad === 'abono') {
+                $valorAbono = round((float) $this->post('valor_abono', 0), 2);
+                if ($valorAbono <= 0) {
+                    throw new Exception('Debe indicar un valor de abono mayor a cero');
+                }
+                if ($valorAbono >= $valorTotal) {
+                    throw new Exception('El abono debe ser menor al valor total del contrato; si paga todo, elija "Pago completo"');
+                }
+            }
+
             // Datos del contrato
             $contratoData = [
                 'numero' => $this->post('numero'),
@@ -114,7 +129,10 @@ class ContratoController extends BaseController
                 'fecha_fin' => $esIndefinido ? null : $this->post('fecha_fin'),
                 'tipo_duracion' => $tipoDuracion,
                 'dias_estimados' => $diasEstimados,
-                'valor_total' => (float) $this->post('valor_total'),
+                'valor_total' => $valorTotal,
+                'modalidad_pago' => $modalidad,
+                'autorizado_por' => $modalidad !== 'completo' ? Auth::id() : null,
+                'fecha_autorizacion' => $modalidad !== 'completo' ? date('Y-m-d H:i:s') : null,
                 'estado' => $this->post('estado', 'activo'),
                 'observaciones' => $this->post('observaciones', ''),
                 'created_by' => Auth::id()
@@ -177,36 +195,49 @@ class ContratoController extends BaseController
             // Guardar contrato con items
             $id = ContratoModel::guardarConItems($contratoData, $items, $esIndefinido);
 
-            // Registrar el abono en caja: para contratos fijos es el pago
-            // completo; para indefinidos es el abono calculado sobre los días
-            // estimados (se ajusta contra lo real cuando se liquide).
+            // Registrar el pago inicial en caja según la modalidad:
+            // completo -> valor_total (fijo: pago completo; indefinido: abono
+            // sobre los días estimados, se ajusta al liquidar); abono -> solo
+            // el monto abonado; sin_anticipo -> ningún movimiento.
             $avisoCaja = null;
-            try {
-                require_once ROOT_PATH . '/modules/caja/CajaModel.php';
-                $contrato = ContratoModel::find($id);
-                $cliente = Database::getInstance()->query("SELECT nombre FROM clientes WHERE id = ?", [$contrato['cliente_id']])->fetch();
-                $metodoPago = $_POST['metodo_pago'] ?? 'efectivo';
-                $conceptoBase = $esIndefinido
-                    ? 'Abono inicial contrato ' . $contratoData['numero'] . ' (' . $diasEstimados . ' días estimados)'
-                    : 'Pago adelantado contrato ' . $contratoData['numero'];
+            if ($modalidad !== 'sin_anticipo') {
+                try {
+                    require_once ROOT_PATH . '/modules/caja/CajaModel.php';
+                    $contrato = ContratoModel::find($id);
+                    $cliente = Database::getInstance()->query("SELECT nombre FROM clientes WHERE id = ?", [$contrato['cliente_id']])->fetch();
 
-                $movimientoData = [
-                    'tipo' => 'ingreso',
-                    'concepto' => $conceptoBase . ' - ' . ($cliente['nombre'] ?? 'Cliente'),
-                    'contrato_id' => $id,
-                    'cliente_id' => $contrato['cliente_id'],
-                    'valor' => $contratoData['valor_total'],
-                    'metodo_pago' => $metodoPago,
-                    'referencia' => null,
-                    'notas' => $esIndefinido
-                        ? 'Abono inicial de contrato indefinido. Se ajustará al liquidar.'
-                        : 'Registro automático al crear contrato'
-                ];
+                    if ($modalidad === 'abono') {
+                        $conceptoBase = 'Abono inicial contrato ' . $contratoData['numero'];
+                        $notas = 'Abono parcial al crear el contrato. Valor total: $' . number_format($valorTotal, 0, ',', '.');
+                        $valorMov = $valorAbono;
+                    } else {
+                        $conceptoBase = $esIndefinido
+                            ? 'Abono inicial contrato ' . $contratoData['numero'] . ' (' . $diasEstimados . ' días estimados)'
+                            : 'Pago adelantado contrato ' . $contratoData['numero'];
+                        $notas = $esIndefinido
+                            ? 'Abono inicial de contrato indefinido. Se ajustará al liquidar.'
+                            : 'Registro automático al crear contrato';
+                        $valorMov = $valorTotal;
+                    }
 
-                CajaModel::registrarMovimiento($movimientoData);
-            } catch (Exception $e) {
-                error_log('Error al registrar contrato en caja: ' . $e->getMessage());
-                $avisoCaja = ' ADVERTENCIA: el pago NO quedó registrado en caja (' . $e->getMessage() . '). Regístralo manualmente.';
+                    CajaModel::registrarMovimiento([
+                        'tipo' => 'ingreso',
+                        'concepto' => $conceptoBase . ' - ' . ($cliente['nombre'] ?? 'Cliente'),
+                        'contrato_id' => $id,
+                        'cliente_id' => $contrato['cliente_id'],
+                        'valor' => $valorMov,
+                        'metodo_pago' => $metodoPago,
+                        'referencia' => null,
+                        'notas' => $notas
+                    ]);
+                } catch (Exception $e) {
+                    error_log('Error al registrar contrato en caja: ' . $e->getMessage());
+                    $avisoCaja = ' ADVERTENCIA: el pago NO quedó registrado en caja (' . $e->getMessage() . '). Regístralo manualmente.';
+                }
+            }
+
+            if ($modalidad !== 'completo') {
+                AuditoriaModel::log('crear', 'contratos', $id, 'Contrato ' . $contratoData['numero'] . ' creado con forma de pago ' . $modalidad . ($modalidad === 'abono' ? ' (abono $' . number_format($valorAbono, 0) . ' de $' . number_format($valorTotal, 0) . ')' : ''), ['modalidad_pago' => $modalidad, 'valor_total' => $valorTotal, 'abono' => $valorAbono]);
             }
 
             $this->setFlash($avisoCaja ? 'warning' : 'success', 'Contrato creado exitosamente.' . ($avisoCaja ?? ''));
@@ -240,9 +271,39 @@ class ContratoController extends BaseController
             }
         }
 
+        // ¿Los documentos de "Documentos a Imprimir" saldrán con firma y huella?
+        $firmaVigente = FirmaModel::vigentePorContrato($id);
+        $docsFirmados = false;
+        if ($firmaVigente && $firmaVigente['estado'] === 'firmado') {
+            try {
+                require_once MODULES_PATH . '/firmas/FirmaDocumentoService.php';
+                $docsFirmados = (new FirmaDocumentoService())->firmaValida($id) !== null;
+            } catch (Throwable $e) {
+                error_log('Firma show: ' . $e->getMessage());
+            }
+        }
+
+        // Estado de pago
+        $pagado = ContratoModel::getPagado($id);
+        $saldo = ContratoModel::getSaldo($contrato, $pagado);
+        $pagos = ContratoModel::getPagos($id);
+        $autorizadoPor = null;
+        if (!empty($contrato['autorizado_por'])) {
+            $u = Database::getInstance()->query("SELECT nombre FROM usuarios WHERE id = ?", [$contrato['autorizado_por']])->fetch();
+            $autorizadoPor = $u['nombre'] ?? null;
+        }
+
         $this->render('contratos/show', [
             'title' => 'Contrato ' . $contrato['numero'],
             'contrato' => $contrato,
+            'pagado' => $pagado,
+            'saldo' => $saldo,
+            'valorACobrar' => ContratoModel::getValorACobrar($contrato),
+            'estadoPago' => ContratoModel::estadoPago($saldo, $pagado),
+            'pagos' => $pagos,
+            'autorizadoPor' => $autorizadoPor,
+            'firma' => $firmaVigente,
+            'docsFirmados' => $docsFirmados,
             'breadcrumbs' => [
                 ['label' => 'Dashboard', 'url' => APP_URL . '/dashboard'],
                 ['label' => 'Contratos', 'url' => APP_URL . '/contratos'],
@@ -341,9 +402,30 @@ class ContratoController extends BaseController
                 $data['fecha_fin'] = null;
             }
 
+            // Hash de lo que ve el cliente (variables + plantillas) antes de guardar; solo si hay firma activa
+            $hayFirmaActiva = FirmaModel::count("contrato_id = ? AND estado IN ('firmado', 'pendiente')", [$id]) > 0;
+            $servicioFirma = null;
+            $hashAntes = null;
+            if ($hayFirmaActiva) {
+                require_once MODULES_PATH . '/firmas/FirmaDocumentoService.php';
+                $servicioFirma = new FirmaDocumentoService();
+                $hashAntes = $servicioFirma->hashDocumento($id);
+            }
+
             ContratoModel::update($id, $data);
 
-            $this->setFlash('success', 'Contrato actualizado exitosamente');
+            // La firma solo sigue siendo válida si lo que verá/vio el cliente no cambió:
+            // se compara el hash (variables de contrato y acta + plantillas), que cubre
+            // ítems, canon, cliente, fechas, observaciones, etc.
+            $firmaAnulada = $hayFirmaActiva
+                && !hash_equals($hashAntes, $servicioFirma->hashDocumento($id))
+                && FirmaModel::anularPorEstados($id, ['firmado', 'pendiente'], 'Contrato modificado después de enviar/firmar') > 0;
+
+            if ($firmaAnulada) {
+                $this->setFlash('warning', 'Contrato actualizado exitosamente. La firma electrónica fue anulada porque el contrato cambió; envíelo a firmar de nuevo.');
+            } else {
+                $this->setFlash('success', 'Contrato actualizado exitosamente');
+            }
             $this->redirect('/contratos/' . $id);
 
         } catch (Exception $e) {
@@ -387,10 +469,24 @@ class ContratoController extends BaseController
                 $valorLiquidado += $item['cantidad'] * $item['valor_unitario'] * $diasUsados;
             }
 
-            // El abono ya cobrado al crear el contrato (0 si es un contrato
-            // viejo de antes de este cambio, que nunca cobró abono).
-            $abonoInicial = (float) $contrato['valor_total'];
-            $diferencia = round($valorLiquidado - $abonoInicial, 2);
+            // Lo ya pagado según caja (ingresos - egresos del contrato) y el
+            // saldo real contra el valor liquidado.
+            $pagadoAntes = ContratoModel::getPagado($id);
+            $diferencia = round($valorLiquidado - $pagadoAntes, 2);
+            $saldoLiquidacion = max($diferencia, 0.0);
+
+            // Cuánto paga ahora: por defecto el saldo; puede ser 0 o parcial.
+            $metodoPago = (string) $this->post('metodo_pago', 'efectivo');
+            $pagaAhora = 0.0;
+            if ($saldoLiquidacion > 0) {
+                $pagaAhora = round((float) $this->post('valor_pago', $saldoLiquidacion), 2);
+                if ($pagaAhora < 0 || $pagaAhora > $saldoLiquidacion) {
+                    throw new Exception('El valor que paga ahora debe estar entre $0 y el saldo de $' . number_format($saldoLiquidacion, 0, ',', '.'));
+                }
+            }
+            if (($pagaAhora > 0 || $diferencia < 0) && !in_array($metodoPago, ContratoModel::METODOS_PAGO, true)) {
+                throw new Exception('El método de pago seleccionado no es válido');
+            }
 
             // Actualizar contrato: valor_total se conserva como el abono
             // original; valor_liquidado es el valor real definitivo.
@@ -399,30 +495,29 @@ class ContratoController extends BaseController
                 [$fechaLiquidacion, $fechaLiquidacion, $valorLiquidado, $id]
             );
 
-            // Registrar en caja solo la DIFERENCIA contra el abono ya cobrado:
-            // excedente (ingreso) si usó más días de los estimados, reembolso
-            // (egreso) si usó menos. Si coincide exacto, no hay nada que mover.
+            // Caja: si el cliente debe, solo se registra lo que paga ahora (el
+            // resto queda como saldo pendiente, abonable luego). Si pagó de
+            // más, se reembolsa la diferencia (egreso), como antes.
             $avisoCaja = null;
             try {
                 require_once ROOT_PATH . '/modules/caja/CajaModel.php';
                 $cliente = Database::getInstance()->query("SELECT nombre FROM clientes WHERE id = ?", [$contrato['cliente_id']])->fetch();
-                $metodoPago = $this->post('metodo_pago', 'efectivo');
                 $nombreCliente = $cliente['nombre'] ?? 'Cliente';
+                $resumen = 'Pagado antes: $' . number_format($pagadoAntes, 0, ',', '.') . '. Liquidado (' . $diasUsados . ' días): $' . number_format($valorLiquidado, 0, ',', '.') . '.';
 
-                if ($diferencia > 0) {
-                    $movimientoData = [
+                if ($pagaAhora > 0) {
+                    CajaModel::registrarMovimiento([
                         'tipo' => 'ingreso',
-                        'concepto' => 'Excedente liquidación contrato ' . $contrato['numero'] . ' (' . $diasUsados . ' días) - ' . $nombreCliente,
+                        'concepto' => 'Pago liquidación contrato ' . $contrato['numero'] . ' (' . $diasUsados . ' días) - ' . $nombreCliente,
                         'contrato_id' => $id,
                         'cliente_id' => $contrato['cliente_id'],
-                        'valor' => $diferencia,
+                        'valor' => $pagaAhora,
                         'metodo_pago' => $metodoPago,
                         'referencia' => null,
-                        'notas' => "Abono inicial: \${$abonoInicial}. Liquidado ({$diasUsados} días): \${$valorLiquidado}. Excedente cobrado: \${$diferencia}."
-                    ];
-                    CajaModel::registrarMovimiento($movimientoData);
+                        'notas' => $resumen . ' Cobrado ahora: $' . number_format($pagaAhora, 0, ',', '.') . '.'
+                    ]);
                 } elseif ($diferencia < 0) {
-                    $movimientoData = [
+                    CajaModel::registrarMovimiento([
                         'tipo' => 'egreso',
                         'concepto' => 'Reembolso liquidación contrato ' . $contrato['numero'] . ' (' . $diasUsados . ' días) - ' . $nombreCliente,
                         'contrato_id' => $id,
@@ -430,27 +525,31 @@ class ContratoController extends BaseController
                         'valor' => abs($diferencia),
                         'metodo_pago' => $metodoPago,
                         'referencia' => null,
-                        'notas' => "Abono inicial: \${$abonoInicial}. Liquidado ({$diasUsados} días): \${$valorLiquidado}. Reembolsado: \$" . abs($diferencia) . "."
-                    ];
-                    CajaModel::registrarMovimiento($movimientoData);
+                        'notas' => $resumen . ' Reembolsado: $' . number_format(abs($diferencia), 0, ',', '.') . '.'
+                    ]);
                 }
-                // $diferencia == 0: el abono cubrió exactamente lo usado, nada que mover en caja
             } catch (Exception $e) {
                 error_log('Error al registrar liquidación en caja: ' . $e->getMessage());
                 $avisoCaja = ' ADVERTENCIA: el pago NO quedó registrado en caja (' . $e->getMessage() . '). Regístralo manualmente.';
             }
 
+            $saldoFinal = round($saldoLiquidacion - ($avisoCaja ? 0 : $pagaAhora), 2);
+            $abonoInicial = $pagadoAntes;
+
             AuditoriaModel::log(
                 'liquidar',
                 'contratos',
                 $id,
-                'Liquidación contrato ' . $contrato['numero'] . ' - $' . number_format($valorLiquidado, 0) . ' por ' . $diasUsados . ' días (abono: $' . number_format($abonoInicial, 0) . ', diferencia: $' . number_format($diferencia, 0) . ')',
-                ['numero' => $contrato['numero'], 'dias' => $diasUsados, 'valor_liquidado' => $valorLiquidado, 'abono_inicial' => $abonoInicial, 'diferencia' => $diferencia]
+                'Liquidación contrato ' . $contrato['numero'] . ' - $' . number_format($valorLiquidado, 0) . ' por ' . $diasUsados . ' días (pagado antes: $' . number_format($abonoInicial, 0) . ', paga ahora: $' . number_format($pagaAhora, 0) . ', saldo: $' . number_format($saldoFinal, 0) . ')',
+                ['numero' => $contrato['numero'], 'dias' => $diasUsados, 'valor_liquidado' => $valorLiquidado, 'pagado_antes' => $abonoInicial, 'paga_ahora' => $pagaAhora, 'saldo' => $saldoFinal]
             );
 
-            $mensaje = 'Contrato liquidado: ' . $diasUsados . ' días, valor $' . number_format($valorLiquidado, 0, ',', '.') . ' (abono ya cobrado: $' . number_format($abonoInicial, 0, ',', '.') . ').';
-            if ($diferencia > 0) {
-                $mensaje .= ' Excedente cobrado: $' . number_format($diferencia, 0, ',', '.') . '.';
+            $mensaje = 'Contrato liquidado: ' . $diasUsados . ' días, valor $' . number_format($valorLiquidado, 0, ',', '.') . ' (pagado antes: $' . number_format($pagadoAntes, 0, ',', '.') . ').';
+            if ($pagaAhora > 0 && !$avisoCaja) {
+                $mensaje .= ' Cobrado ahora: $' . number_format($pagaAhora, 0, ',', '.') . '.';
+            }
+            if ($saldoFinal > 0) {
+                $mensaje .= ' Saldo pendiente: $' . number_format($saldoFinal, 0, ',', '.') . ' (se puede registrar como abono).';
             } elseif ($diferencia < 0) {
                 $mensaje .= ' Reembolsado al cliente: $' . number_format(abs($diferencia), 0, ',', '.') . '.';
             }
@@ -462,6 +561,72 @@ class ContratoController extends BaseController
             $this->setFlash('error', 'Error al liquidar contrato: ' . $e->getMessage());
             $this->redirect('/contratos/' . $id);
         }
+    }
+
+    /**
+     * Registra un abono posterior sobre el saldo de un contrato
+     * (admin u operador). Si la caja no está disponible, NO registra nada.
+     *
+     * @param int $id
+     * @return void
+     */
+    public function registrarAbono(int $id): void
+    {
+        try {
+            $contrato = ContratoModel::find($id);
+
+            if (!$contrato) {
+                throw new Exception('Contrato no encontrado');
+            }
+            if ($contrato['estado'] === 'cancelado') {
+                throw new Exception('No se pueden registrar abonos en un contrato cancelado');
+            }
+
+            $metodoPago = (string) $this->post('metodo_pago', 'efectivo');
+            if (!in_array($metodoPago, ContratoModel::METODOS_PAGO, true)) {
+                throw new Exception('El método de pago seleccionado no es válido');
+            }
+
+            $saldo = ContratoModel::getSaldo($contrato);
+            $monto = round((float) $this->post('valor_abono', 0), 2);
+
+            if ($saldo <= 0) {
+                throw new Exception('El contrato no tiene saldo pendiente');
+            }
+            if ($monto <= 0) {
+                throw new Exception('El valor del abono debe ser mayor a cero');
+            }
+            if ($monto > $saldo) {
+                throw new Exception('El abono ($' . number_format($monto, 0, ',', '.') . ') supera el saldo pendiente ($' . number_format($saldo, 0, ',', '.') . ')');
+            }
+
+            require_once ROOT_PATH . '/modules/caja/CajaModel.php';
+            $cliente = Database::getInstance()->query("SELECT nombre FROM clientes WHERE id = ?", [$contrato['cliente_id']])->fetch();
+
+            try {
+                CajaModel::registrarMovimiento([
+                    'tipo' => 'ingreso',
+                    'concepto' => 'Abono contrato ' . $contrato['numero'] . ' - ' . ($cliente['nombre'] ?? 'Cliente'),
+                    'contrato_id' => $id,
+                    'cliente_id' => $contrato['cliente_id'],
+                    'valor' => $monto,
+                    'metodo_pago' => $metodoPago,
+                    'referencia' => null,
+                    'notas' => 'Abono posterior sobre el saldo del contrato'
+                ]);
+            } catch (Exception $e) {
+                throw new Exception('No se registró el abono: ' . $e->getMessage());
+            }
+
+            $saldoNuevo = round($saldo - $monto, 2);
+            AuditoriaModel::log('editar', 'contratos', $id, 'Abono contrato ' . $contrato['numero'] . ' - $' . number_format($monto, 0) . ' (saldo: $' . number_format($saldoNuevo, 0) . ')', ['numero' => $contrato['numero'], 'valor' => $monto, 'metodo_pago' => $metodoPago, 'saldo' => $saldoNuevo]);
+
+            $this->setFlash('success', 'Abono de $' . number_format($monto, 0, ',', '.') . ' registrado.' . ($saldoNuevo > 0 ? ' Saldo pendiente: $' . number_format($saldoNuevo, 0, ',', '.') . '.' : ' El contrato quedó pagado.'));
+        } catch (Exception $e) {
+            $this->setFlash('error', 'Error al registrar abono: ' . $e->getMessage());
+        }
+
+        $this->redirect('/contratos/' . $id);
     }
 
     /**
@@ -526,6 +691,7 @@ class ContratoController extends BaseController
                 'tipo_duracion' => $esIndefinido ? 'indefinido' : 'fijo',
                 'dias_estimados' => $diasEstimados,
                 'valor_total' => $valorTotal,
+                'modalidad_pago' => 'completo',
                 'estado' => 'activo',
                 'observaciones' => 'Renovación del contrato ' . $contrato['numero'],
                 'created_by' => Auth::id()

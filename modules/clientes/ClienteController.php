@@ -98,9 +98,6 @@ class ClienteController extends BaseController
             'email' => $this->post('email'),
             'direccion' => $this->post('direccion'),
             'ciudad' => $this->post('ciudad', 'Arauca'),
-            'codeudor_nombre' => $this->post('codeudor_nombre'),
-            'codeudor_doc' => $this->post('codeudor_doc'),
-            'codeudor_telefono' => $this->post('codeudor_telefono'),
             'notas' => $this->post('notas')
         ];
 
@@ -183,9 +180,6 @@ class ClienteController extends BaseController
             'email' => $this->post('email'),
             'direccion' => $this->post('direccion'),
             'ciudad' => $this->post('ciudad'),
-            'codeudor_nombre' => $this->post('codeudor_nombre'),
-            'codeudor_doc' => $this->post('codeudor_doc'),
-            'codeudor_telefono' => $this->post('codeudor_telefono'),
             'notas' => $this->post('notas')
         ];
 

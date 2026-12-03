@@ -207,19 +207,63 @@ $formAction = $isEdit
                             <span class="text-2xl font-bold text-primary-600" id="valorTotalSidebar">$0</span>
                         </div>
 
-                        <!-- Método de Pago -->
                         <?php if (!$isEdit): ?>
+                        <!-- Forma de pago -->
                         <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                Forma de pago <span class="text-red-500">*</span>
+                            </label>
+                            <div class="grid grid-cols-1 gap-2" id="modalidadPago">
+                                <?php foreach ([
+                                    'completo' => ['Pago completo', 'fa-check-circle', 'Cobra el valor total ahora'],
+                                    'abono' => ['Abono parcial', 'fa-hand-holding-usd', 'Cobra una parte, el resto queda como saldo'],
+                                    'sin_anticipo' => ['Sin anticipo', 'fa-clock', 'Crédito: no cobra nada ahora'],
+                                ] as $val => [$lbl, $ico, $desc]): ?>
+                                <label class="flex items-center gap-3 p-3 border-2 border-gray-200 rounded-lg cursor-pointer min-h-[52px] has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50">
+                                    <input type="radio" name="modalidad_pago" value="<?= $val ?>" <?= $val === 'completo' ? 'checked' : '' ?>
+                                           class="w-5 h-5 text-primary-500" onchange="actualizarModalidad()">
+                                    <i class="fas <?= $ico ?> text-primary-500"></i>
+                                    <span class="text-sm">
+                                        <span class="block font-semibold text-gray-900"><?= $lbl ?></span>
+                                        <span class="block text-xs text-gray-500"><?= $desc ?></span>
+                                    </span>
+                                </label>
+                                <?php endforeach; ?>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-2" id="avisoAutorizacion" style="display:none">
+                                <i class="fas fa-user-check"></i> Quedará registrado que usted autorizó esta forma de pago.
+                            </p>
+                        </div>
+
+                        <!-- Valor del abono (solo abono parcial) -->
+                        <div class="mb-4" id="abonoWrap" style="display:none">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                Valor del abono (COP) <span class="text-red-500">*</span>
+                            </label>
+                            <input type="number" name="valor_abono" id="valorAbonoInput" min="1" step="1" inputmode="numeric"
+                                   placeholder="Ej: 100000"
+                                   class="w-full px-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 text-base"
+                                   oninput="actualizarModalidad()">
+                            <div class="flex justify-between text-sm mt-2">
+                                <span class="text-gray-600">Saldo resultante:</span>
+                                <span class="font-bold text-red-600" id="saldoResultante">$0</span>
+                            </div>
+                            <p class="text-xs text-red-600 mt-1" id="abonoError" style="display:none"></p>
+                        </div>
+
+                        <!-- Método de Pago (solo si hay dinero: completo o abono) -->
+                        <div class="mb-4" id="metodoPagoWrap">
                             <label class="block text-sm font-medium text-gray-700 mb-2">
                                 Método de Pago <span class="text-red-500">*</span>
                             </label>
-                            <select name="metodo_pago" required
+                            <select name="metodo_pago" id="metodoPagoSelect" required
                                     class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 text-sm">
                                 <option value="efectivo">Efectivo</option>
                                 <option value="nequi">Nequi</option>
                                 <option value="daviplata">Daviplata</option>
                                 <option value="bre-b">Bre-B (Llaves de Bre-B)</option>
                                 <option value="transferencia">Transferencia</option>
+                                <option value="cheque">Cheque</option>
                                 <option value="otro">Otro</option>
                             </select>
                         </div>
@@ -312,7 +356,7 @@ function agregarItem() {
                        autocomplete="off"
                        oninput="buscarEquipo(${itemId}, this.value)"
                        onfocus="mostrarResultados(${itemId})">
-                <div id="resultados-${itemId}" class="hidden absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto"></div>
+                <div id="resultados-${itemId}" class="hidden fixed bg-white border border-gray-300 rounded-lg shadow-xl overflow-y-auto" style="z-index:100"></div>
             </div>
             <input type="text"
                    id="descripcion-manual-${itemId}"
@@ -378,8 +422,9 @@ function buscarEquipo(itemId, query) {
     );
 
     if (resultados.length === 0) {
-        resultadosDiv.innerHTML = '<div class="px-3 py-2 text-sm text-gray-500">No se encontraron equipos</div>';
+        resultadosDiv.innerHTML = '<div class="px-4 py-3 text-base text-gray-500">No se encontraron equipos</div>';
         resultadosDiv.classList.remove('hidden');
+        posicionarResultados(itemId);
         return;
     }
 
@@ -387,10 +432,10 @@ function buscarEquipo(itemId, query) {
         const disponible = (equipo.stock_total || 0) - (equipo.en_uso || 0);
         const stockColor = disponible <= 0 ? 'text-red-600' : disponible <= 5 ? 'text-yellow-600' : 'text-green-600';
         return `
-        <div class="px-3 py-2 hover:bg-primary-50 cursor-pointer border-b"
+        <div class="px-4 py-3 min-h-[48px] hover:bg-primary-50 cursor-pointer border-b"
              onclick="seleccionarEquipo(${itemId}, ${equipo.id})">
-            <div class="font-semibold text-sm">${equipo.nombre}</div>
-            <div class="text-xs text-gray-600">
+            <div class="font-semibold text-base break-words">${equipo.nombre}</div>
+            <div class="text-sm text-gray-600">
                 <span class="text-primary-600 font-bold">$${parseFloat(equipo.valor_diario || 0).toLocaleString('es-CO')}/día</span>
                 <span class="${stockColor} ml-2">• Disponible: ${Math.max(0, disponible)} / ${equipo.stock_total || 0}</span>
             </div>
@@ -398,6 +443,7 @@ function buscarEquipo(itemId, query) {
     `}).join('');
 
     resultadosDiv.classList.remove('hidden');
+    posicionarResultados(itemId);
 }
 
 function mostrarResultados(itemId) {
@@ -435,6 +481,71 @@ document.addEventListener('click', function(e) {
         document.querySelectorAll('[id^="resultados-"]').forEach(div => {
             div.classList.add('hidden');
         });
+    }
+});
+
+// Posicionar el desplegable con position:fixed para escapar del overflow-x-auto
+function posicionarResultados(itemId) {
+    const input = document.getElementById(`equipo-search-${itemId}`);
+    const div = document.getElementById(`resultados-${itemId}`);
+    if (!input || !div) return;
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const movil = vw < 640;
+    const rect = input.getBoundingClientRect();
+
+    // Ancho y posición horizontal
+    let left, width;
+    if (movil) {
+        left = 8;
+        width = vw - 16;
+    } else {
+        width = Math.min(Math.max(rect.width, 420), vw - 16);
+        left = rect.left;
+        if (left + width > vw - 8) left = vw - 8 - width;
+        if (left < 8) left = 8;
+    }
+
+    // Espacio vertical disponible (descontando la tab bar móvil si es visible)
+    const tabbar = document.getElementById('fv-tabbar');
+    const tabbarAlto = (tabbar && getComputedStyle(tabbar).display !== 'none')
+        ? tabbar.getBoundingClientRect().height : 0;
+    const abajo = vh - tabbarAlto - rect.bottom - 8;
+    const arriba = rect.top - 8;
+    const hacerArriba = abajo < 220 && arriba > abajo;
+
+    const tope = movil ? vh * 0.6 : 420;
+    const espacio = hacerArriba ? arriba : abajo;
+    const maxH = Math.max(120, Math.min(espacio, tope));
+
+    div.style.position = 'fixed';
+    div.style.left = `${left}px`;
+    div.style.width = `${width}px`;
+    div.style.maxHeight = `${maxH}px`;
+    div.style.zIndex = '100';
+    if (hacerArriba) {
+        div.style.top = 'auto';
+        div.style.bottom = `${vh - rect.top + 4}px`;
+    } else {
+        div.style.bottom = 'auto';
+        div.style.top = `${rect.bottom + 4}px`;
+    }
+}
+
+function reposicionarVisibles() {
+    document.querySelectorAll('[id^="resultados-"]:not(.hidden)').forEach(div => {
+        posicionarResultados(div.id.replace('resultados-', ''));
+    });
+}
+
+window.addEventListener('resize', reposicionarVisibles);
+window.addEventListener('scroll', reposicionarVisibles, true);
+
+// Escape cierra los desplegables
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        document.querySelectorAll('[id^="resultados-"]').forEach(div => div.classList.add('hidden'));
     }
 });
 
@@ -519,7 +630,45 @@ function calcularTotales() {
     document.getElementById('totalEquipos').textContent = totalEquipos;
     document.getElementById('totalUnidades').textContent = totalUnidades;
     document.getElementById('valorTotalInput').value = totalGeneral;
+    actualizarModalidad();
 }
+
+// ── Forma de pago (solo al crear) ──
+function formatoCOP(n) {
+    return '$' + (n || 0).toLocaleString('es-CO', {maximumFractionDigits: 0});
+}
+
+// Devuelve true si la forma de pago es válida; actualiza la UI en vivo
+function actualizarModalidad() {
+    const radio = document.querySelector('input[name="modalidad_pago"]:checked');
+    if (!radio) return true; // modo edición: no hay selector
+    const modalidad = radio.value;
+    const total = parseFloat(document.getElementById('valorTotalInput').value) || 0;
+    const abonoInput = document.getElementById('valorAbonoInput');
+    const metodo = document.getElementById('metodoPagoSelect');
+    const err = document.getElementById('abonoError');
+    let ok = true;
+
+    document.getElementById('abonoWrap').style.display = modalidad === 'abono' ? '' : 'none';
+    document.getElementById('avisoAutorizacion').style.display = modalidad === 'completo' ? 'none' : '';
+    document.getElementById('metodoPagoWrap').style.display = modalidad === 'sin_anticipo' ? 'none' : '';
+    // Sin dinero no se envía ni se exige el método de pago
+    metodo.disabled = modalidad === 'sin_anticipo';
+    abonoInput.disabled = modalidad !== 'abono';
+
+    err.style.display = 'none';
+    if (modalidad === 'abono') {
+        const abono = parseFloat(abonoInput.value) || 0;
+        document.getElementById('saldoResultante').textContent = formatoCOP(Math.max(total - abono, 0));
+        if (abonoInput.value !== '' && (abono <= 0 || abono >= total)) {
+            err.textContent = 'El abono debe ser mayor a $0 y menor al valor total (' + formatoCOP(total) + ').';
+            err.style.display = '';
+        }
+        ok = abono > 0 && abono < total;
+    }
+    return ok;
+}
+
 
 function eliminarItem(itemId) {
     if (confirm('¿Eliminar este equipo del contrato?')) {
@@ -540,6 +689,11 @@ document.getElementById('contratoForm').addEventListener('submit', function(e) {
 
     if (itemsValidos.length === 0) {
         alert('Debe agregar al menos un equipo al contrato');
+        return;
+    }
+
+    if (!actualizarModalidad()) {
+        alert('Revise el valor del abono: debe ser mayor a $0 y menor al valor total.');
         return;
     }
 

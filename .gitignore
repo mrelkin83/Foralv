@@ -29,3 +29,14 @@ config/app.php
 foralv_produccion_2026-08-26/
 foralv_pendiente_2026-08-26/
 foralv_stage_*/
+
+# Respaldos de plantillas
+docus/backup_plantillas/
+
+# Firmas y huellas de clientes (datos sensibles)
+storage/firmas/*
+!storage/firmas/.gitkeep
+# Firma y huella del arrendador: nunca al repositorio
+storage/empresa/
+firma-oscar-sinfondo.png
+huella oscar-sinfondo.png

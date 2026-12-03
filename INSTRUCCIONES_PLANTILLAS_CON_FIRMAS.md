@@ -38,8 +38,6 @@ Abre el documento en Word y reemplaza estos textos por las variables indicadas:
 | Documento del cliente | `${CLIENTE_DOC}` |
 | Dirección del cliente | `${CLIENTE_DIRECCION}` |
 | Teléfono del cliente | `${CLIENTE_TELEFONO}` |
-| Nombre del codeudor | `${CODEUDOR_NOMBRE}` |
-| Documento del codeudor | `${CODEUDOR_DOC}` |
 | Lista de equipos | `${EQUIPOS_LISTA}` |
 | Fecha de inicio | `${FECHA_INICIO}` |
 | Fecha de entrega | `${FECHA_ENTREGA}` |
@@ -60,7 +58,6 @@ EL ARRENDATARIO: ${CLIENTE_NOMBRE}, identificado con ${CLIENTE_DOC}
 Dirección: ${CLIENTE_DIRECCION}
 Teléfono: ${CLIENTE_TELEFONO}
 
-CODEUDOR: ${CODEUDOR_NOMBRE}, identificado con ${CODEUDOR_DOC}
 
 EQUIPOS:
 ${EQUIPOS_LISTA}
@@ -99,9 +96,6 @@ ${EQUIPOS_LISTA}
 | Documento del arrendatario | `${ARRENDATARIO_DOC}` |
 | Dirección del arrendatario | `${ARRENDATARIO_DIRECCION}` |
 | Teléfono del arrendatario | `${ARRENDATARIO_TELEFONO}` |
-| Nombre del codeudor | `${CODEUDOR_NOMBRE}` |
-| Documento del codeudor | `${CODEUDOR_DOC}` |
-| Teléfono del codeudor | `${CODEUDOR_TELEFONO}` |
 
 ---
 
@@ -118,9 +112,6 @@ ${EQUIPOS_LISTA}
 | Documento del arrendatario | `${ARRENDATARIO_DOC}` |
 | Dirección del arrendatario | `${ARRENDATARIO_DIRECCION}` |
 | Teléfono del arrendatario | `${ARRENDATARIO_TELEFONO}` |
-| Nombre del codeudor | `${CODEUDOR_NOMBRE}` |
-| Documento del codeudor | `${CODEUDOR_DOC}` |
-| Teléfono del codeudor | `${CODEUDOR_TELEFONO}` |
 
 ---
 

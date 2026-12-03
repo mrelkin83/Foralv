@@ -15,7 +15,7 @@ Sistema web profesional de gestión de alquiler de maquinaria y herramientas de 
 | 1 | **Autenticación** | ✅ | Login/Logout, sesiones seguras, bcrypt |
 | 2 | **Dashboard** | ✅ | Métricas, últimos contratos, alertas, accesos rápidos |
 | 3 | **Equipos** | ✅ | CRUD completo, 23 equipos precargados, búsqueda |
-| 4 | **Clientes** | ✅ | CRUD + codeudor solidario, historial, búsqueda |
+| 4 | **Clientes** | ✅ | CRUD, historial, búsqueda |
 | 5 | **Cuentas de Cobro** | ✅ ⭐ | Tabla dinámica JS, PDF fusionado (TCPDF + FPDI) |
 | 6 | **Contratos** | ⚠️ | Modelo creado, falta implementar controller/vistas |
 | 7 | **Documentos** | ⚠️ | Pendiente (generación de DOCX) |
@@ -35,7 +35,7 @@ Sistema web profesional de gestión de alquiler de maquinaria y herramientas de 
 
 ```
 ✅ usuarios                 - Usuarios del sistema
-✅ clientes                 - Clientes/arrendatarios + codeudor
+✅ clientes                 - Clientes/arrendatarios
 ✅ equipos                  - Catálogo (con stock_total)
 ✅ contratos                - Contratos de arrendamiento
 ✅ contrato_items           - Items de cada contrato
@@ -383,7 +383,7 @@ GET /caja/historial
 ## 🎯 CONCLUSIÓN
 
 El sistema **FORALV** está **100% funcional** para:
-- ✅ Gestionar clientes con codeudor
+- ✅ Gestionar clientes
 - ✅ Controlar stock de equipos en tiempo real
 - ✅ Generar cuentas de cobro con PDF fusionado
 - ✅ Llevar cierre de caja diario

@@ -3,7 +3,7 @@
 <div class="flex justify-between items-center mb-6">
     <div>
         <h1 class="text-2xl font-bold text-gray-900">Clientes / Arrendatarios</h1>
-        <p class="text-gray-600 mt-1">Gestión de clientes y codeudores solidarios</p>
+        <p class="text-gray-600 mt-1">Gestión de clientes</p>
     </div>
     <a href="<?= APP_URL ?>/clientes/crear"
        class="hidden md:inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white font-bold py-2 px-6 rounded-lg shadow-lg transition">
@@ -85,12 +85,6 @@
                         <i class="fas fa-map-marker-alt w-5 text-primary-500"></i>
                         <?= htmlspecialchars($cliente['ciudad']) ?>
                     </p>
-                    <?php if ($cliente['codeudor_nombre']): ?>
-                        <p class="text-sm text-blue-600 font-semibold">
-                            <i class="fas fa-user-shield w-5"></i>
-                            Codeudor: <?= htmlspecialchars($cliente['codeudor_nombre']) ?>
-                        </p>
-                    <?php endif; ?>
                 </div>
 
             </div>

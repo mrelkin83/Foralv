@@ -28,6 +28,10 @@ class DocumentTemplate
             throw new Exception("Plantilla no encontrada: {$templateName}");
         }
 
+        // Escapar &, <, > y comillas en los valores: sin esto un nombre como
+        // "Pérez & Hijos <SAS>" rompe el XML del DOCX (documento corrupto)
+        Settings::setOutputEscapingEnabled(true);
+
         // Cargar la plantilla
         $this->template = new TemplateProcessor($this->templatePath);
     }

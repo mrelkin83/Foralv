@@ -42,8 +42,6 @@ Estas plantillas se usan en el módulo de Documentos para generar contratos, pag
 {{FECHA_ANIO}}           → 2026
 {{CLIENTE_NOMBRE}}       → Juan Pérez
 {{CLIENTE_DOC}}          → 17.123.456
-{{CODEUDOR_NOMBRE}}      → María García
-{{CODEUDOR_DOC}}         → 52.987.654
 {{CANON}}                → $1,500,000
 {{PERIODICIDAD}}         → mensual
 {{FECHA_INICIO}}         → 01/03/2026
@@ -78,8 +76,6 @@ Estas plantillas se usan en el módulo de Documentos para generar contratos, pag
 {{FECHA_VENCIMIENTO}}
 {{ARRENDATARIO_NOMBRE}}
 {{ARRENDATARIO_DOC}}
-{{CODEUDOR_NOMBRE}}
-{{CODEUDOR_DOC}}
 ```
 
 #### CARTA_DE_INSTRUCCIONES.docx
@@ -93,8 +89,6 @@ Estas plantillas se usan en el módulo de Documentos para generar contratos, pag
 {{FECHA_ANIO}}
 {{ARRENDATARIO_NOMBRE}}
 {{ARRENDATARIO_DOC}}
-{{CODEUDOR_NOMBRE}}
-{{CODEUDOR_DOC}}
 ```
 
 ---
